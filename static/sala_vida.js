@@ -87,12 +87,12 @@ export function vista(t, salaId, sala, roleOf, aprs = []) {
   const kinds = {};
   for (const a of [...ag.filter((a) => !a.active), ...ag.filter((a) => a.active)]) if (a.act && !a.finished) kinds[roleOf(a.role)] = a.act.kind;
   if (t?.lead?.act) kinds[sala.lead] = t.lead.act.kind;
-  const seats = Object.keys(sala.seats), fim = (r) => ag.reduce((m, a) => (roleOf(a.role) === r && (a.end ?? "") > m ? a.end : m), "");
   // copa: quem já acabou com a tarefa a correr (salvo o gestor), pela hora de fim (ISO UTC: ordem lexical), empate pelo SEATS;
-  // 4 lugares (3/4: os do sofá da planta)
-  const G = sala.G || copaDe(sala.desenho, sala.h);
-  const copa = comTarefa ? feitos.filter((r) => r !== sala.lead).map((r) => [fim(r), seats.indexOf(r), r])
-    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1])).slice(0, G ? G.n : 4).map((x) => x[2]) : [];
+  // 4 lugares (3/4: do sofá, fixos pela 1.ª hora de fim; null = de quem voltou)
+  const H = sala.G, G = H || copaDe(sala.desenho, sala.h), seats = Object.keys(sala.seats),
+    fim = (r) => ag.filter((a) => roleOf(a.role) === r && (!H || a.finished)).map((a) => a.end ?? "").sort().at(H ? 0 : -1);
+  const copa = comTarefa ? (H ? usados : feitos).filter((r) => r !== sala.lead && fim(r) != null).map((r) => [fim(r), seats.indexOf(r), r])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1])).slice(0, G ? G.n : 4).map(([, , r]) => (feitos.includes(r) || !H ? r : null)) : [];
   return { sala: salaId, id: t?.id ?? null, comTarefa, lead: sala.lead, seats, working, usados, feitos, copa, kinds,
     pr: t?.gh?.pr ?? null, ci: t?.gh?.ci ?? null, aprs, ...(sala.G && { G, xy: sala.seats }) };
 }
@@ -128,7 +128,7 @@ export function transicoes(a, b, o = {}) {
     // copa: mudar de lugar ou entrar nela vindo de fora (excedente) é directo (ms 0, sem caminho)
     if (x === y) { if (y === "copa") { if (lugarCopa(a, r) !== lugarCopa(b, r)) add(r, "copa", y, 0); } else if (y !== "ausente" && a.kinds[r] !== b.kinds[r]) add(r, "icone", b.kinds[r] ?? "", 0); }
     else if (y === "mao-no-ar") { add(r, "levantar", y, 300); add("!", "pulsos", "fixo", PULSOS_MS); }
-    else if (x === "mao-no-ar") add(r, "baixar", y, 300);
+    else if (x === "mao-no-ar" && !(b.G && y === "ausente")) add(r, "baixar", y, 300);
     else if (y === "copa") { if (x === "ausente") add(r, "copa", y, 0); else mov.push(r); }
     else if (x === "copa") (y === "ausente" ? sai : mov).push(r);
     else if (x === "ausente") ent.push(r);
@@ -136,10 +136,10 @@ export function transicoes(a, b, o = {}) {
     else add(r, y === "de-pe" ? "levantar" : "sentar", y, 300);
   }
   // no limite de 2 a andar contam entradas, saídas, idas à copa e regressos; lugar (só da copa) = o lugar no sofá.
-  // 3/4: sem caminho limpo na planta (G.ce/cc/sc), directo
+  // 3/4: sem caminho limpo na planta (G.ce/cc/sc), directo; fila: vez()
   const G = b.G, lg = (r) => lugarCopa(pa[r] === "copa" ? a : b, r),
     cam = (r) => !G || !!(lg(r) == null ? G.ce(b.xy[r]) : pb[r] === "ausente" ? G.sc(lg(r)) : G.cc(b.xy[r], lg(r)));
-  const f = filaAndar([...ent, ...mov].filter(cam), sai.filter(cam), o.aAndar);
+  const f = filaAndar([...ent, ...mov].filter(cam), sai.filter(cam), b.G ? -1 / 0 : o.aAndar);
   for (const r of [...sai, ...ent, ...mov]) {
     const tr = sai.includes(r) ? "sair" : ent.includes(r) ? "entrar" : pa[r] === "copa" ? "voltar" : "ir-copa";
     add(r, tr, pb[r], f.andar.includes(r) ? 1500 : 0);
@@ -161,11 +161,20 @@ export function transicoes(a, b, o = {}) {
 // andarilhos que contam para o limite de 2: só os de papéis cuja pose (ou lugar na copa) não muda entre a e b
 export const muda = (a, b, r) => !a || poses(a)[r] !== poses(b)[r] || lugarCopa(a, r) !== lugarCopa(b, r);
 export const emCurso = (a, b, andando) => [...andando].filter((r) => !muda(a, b, r)).length;
+// 3/4: espera (ms) até ≤ 1 outro (fins f) andar e p acabar; n > 0: ≥ 700
+export const vez = (f, a, p = 0, n = 0) => Math.max(n && 700, [...f, 0, 0].sort((x, y) => y - x)[1] - a, p - a);
+// fotogramas 3/4 de x; + ms no 1.º (espera)
+export function passos34({ alvo: r, transicao: t, lugar: l, poseFinal: p }, V, Pa, ms = 0) {
+  const s = V.xy[r], G = V.G, pts = l == null ? G.ce(s) : t == "sair" ? G.sc(l) : G.cc(s, l);
+  if (t == "sair" || t == "voltar") pts.reverse();
+  return linhaAndar(t == "entrar" || t == "voltar" ? [...pts, G.pe(s)] : t == "sair" && l != null ? pts : [G.pe(s), ...pts],
+    { de: ["sentado", "copa"].includes(Pa[r]), sentar: p == "sentado" || (p == "copa" && "sofa"), corte: t == "entrar" || t == "ir-copa" ? "inicio" : "fim" }).map((q) => ({ ...q, t: q.t && q.t + ms }));
+}
 // sem movimento: reduzir movimento, «Animações» desligado (data-anim=off) ou separador escondido
 export const parado = ({ reduz, anim, oculto } = {}) => !!(reduz || anim === "off" || oculto);
 // fim do aria-label do SVG da sala (CA-24); nome(papel) já vem escapado do index.html
-export const rotulo = (V, nome = (r) => r) => { const n = V.aprs.length;
-  return (V.comTarefa ? "" : " · sala apagada") + (V.copa.length ? " · na copa: " + V.copa.map(nome).join(", ") : "")
+export const rotulo = (V, nome = (r) => r) => { const n = V.aprs.length, c = V.copa.filter(Boolean);
+  return (V.comTarefa ? "" : " · sala apagada") + (c.length ? " · na copa: " + c.map(nome).join(", ") : "")
     + (n ? ` · precisa de ti: ${n} ${n === 1 ? "aprovação" : "aprovações"}` : ""); };
 // luz da sala: apagada (sem tarefa) ≠ noite (hora); combináveis. Apagada = véu neutro sobre chão e secretárias, monitores e
 // candeeiros desligados; a janela segue a hora (ambiente.js); nunca reutiliza a camada da noite (.amb-n)
@@ -209,18 +218,15 @@ function andar(x) {
   andam.set(r, g.fim);
   fora.add(r);
 }
-// 3/4 (Office ADR-032/033): 4 direcções × 4 fotogramas pela planta, ≤ 15 s, recorte atrás da secretária; o 2.º do mesmo
-// render() arranca 700 ms depois; levanta-se só se estava sentado, senta-se só se a pose final o for (copa: no sofá)
+// 3/4 (Office ADR-032/033): pela planta, ≤ 15 s, recorte; vez(): espera no 1.º fotograma, invisível (w) a
+// entrar ou até a anterior (q) acabar
 function andar34(x) {
-  const r = x.alvo, t = x.transicao, s = S.seats[r], G = V.G, pts = x.lugar == null ? G.ce(s) : t === "sair" ? G.sc(x.lugar) : G.cc(s, x.lugar);
-  andam.get(r)?.();
-  if (t === "sair" || t === "voltar") pts.reverse();
-  const D = G.pe(s), pen = penteadoDe(r), p = x.poseFinal, dl = nv++ ? 700 : 0,
-    a = andarSvg(linhaAndar(t === "entrar" || t === "voltar" ? [...pts, D] : t === "sair" && x.lugar != null ? pts : [D, ...pts],
-      { de: ["sentado", "copa"].includes(Pa[r]), sentar: p === "sentado" || (p === "copa" && "sofa"), corte: t === "entrar" || t === "ir-copa" ? "inicio" : "fim" }),
-    { ...tons((S.cor || A.cor)(r), pen), ...G.t }, pen, s, S.h || 258, "sv-r" + ++nr, G.rc(s)),
-    g = efeito(a.html, a.ms + dl, "", () => { andam.delete(r); fora.delete(r); }, G.andam());
-  g.querySelectorAll("[style]").forEach((c, i) => c.animate(a.vis[i], { duration: a.ms, delay: dl, fill: "both" }));
+  const r = x.alvo, s = S.seats[r], G = V.G, pen = penteadoDe(r), q = andam.get(r), h = performance.now(),
+    dl = vez([...andam].map(([k, f]) => k != r && f.t || 0), h, q?.t, nv++), w = x.transicao == "entrar" ? dl : (q?.t || h) - h,
+    a = andarSvg(passos34(x, V, Pa, dl - w), { ...tons((S.cor || A.cor)(r), pen), ...G.t }, pen, s, S.h || 258, "sv-r" + ++nr, G.rc(s)),
+    g = efeito(a.html, a.ms + w, "", () => { q?.(); if (andam.get(r) === g.fim) { andam.delete(r); fora.delete(r); } }, G.andam());
+  g.querySelectorAll("[style]").forEach((c, i) => c.animate(a.vis[i], { duration: a.ms, delay: w, fill: "forwards" }));
+  g.fim.t = h + a.ms + w;
   andam.set(r, g.fim);
   fora.add(r);
 }
@@ -270,14 +276,14 @@ export function render(t, salaId, sala, aprovacoes, animate) {
   if (tr[0]?.transicao === "pose") for (const f of [...vivos]) f();
   V = b; Pa = P; P = poses(b); S = sala; ant = b; nv = 0;
   svg.setAttribute("viewBox", `0 0 320 ${sala.h || 258}`);
-  for (const x of tr) {
-    if (x.alvo === "sala" && x.transicao === "pose") acender(x.poseFinal === "acesa");
-    if (x.transicao === "acender" || x.transicao === "apagar") depois(x.atraso || 0, () => acender(x.poseFinal === "acesa")); // depois do setHtml: o véu transita
-  }
-
-  // quem muda de pose ou lugar sem novo andarilho (ms 0, levantar, sentar…) cai já na pose final; um novo andar substitui o antigo
+  // quem muda de pose ou lugar sem novo andarilho (ms 0, levantar, sentar…) cai já na pose final; um novo andar segue o antigo
   for (const x of tr) if (andam.has(x.alvo) && muda(velha, b, x.alvo) && !(x.ms && EFEITOS[x.transicao] === andar)) andam.get(x.alvo)();
   for (const x of tr) if (x.ms) EFEITOS[x.transicao]?.(x);
+  for (const x of tr) { // 3/4: apaga no fim do último
+    if (x.alvo === "sala" && x.transicao === "pose") acender(x.poseFinal === "acesa");
+    if (x.transicao === "acender" || x.transicao === "apagar") depois(V.G && x.atraso ? Math.max(...[...andam].map(([, f]) => f.t - performance.now() || 0))
+      : x.atraso || 0, () => acender(x.poseFinal === "acesa")); // depois do setHtml: o véu transita
+  }
   gestor();
 }
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## Lite 0.7.1 (2026-12-01)
+
+Correcção. `versao: 1` do `office.yaml`, os contratos v1 e o `/api/state` não mudam.
+
+- **Pedidos de acções já não dizem «Aprovar só regista»:** nos pedidos de acções (ADR-021,
+  `accoes-<squad>-AAAAMMDD-N.md`) aprovar uma linha executa a acção pelo serviço `accoes`, mas desde a 0.6.1 o selo
+  das linhas sem `[lança: …]` dizia «Aprovar só regista». Agora diz «⚡ Aprovar executa esta acção», alinhado com o
+  cartão da Conversa («Aprovar executa agora: …»); nos outros pedidos fica «Aprovar só regista». O teste do nome do
+  pedido é o mesmo que já escondia «Aprovar todas» (`LANCA.accoes`, em `static/lanca.js`).
+- **`/?demo=fluxo` sem saltos na sala 3/4:** na 0.7.0 as personagens teleportavam (o Pixel aparecia sentado, o Tomé
+  nunca se sentava a testar, a Lupa aparecia sentada, o sofá esvaziava de uma vez, o Maestro sumia aos 80 s). O ciclo
+  passa de **90 s a 120 s** para cada fase de trabalho dar para entrar a andar e ≥ 3 s sentado com o sinal; a ordem e o
+  conteúdo das fases não mudam. Capturas antes/depois e a folha dos segundos em `docs/capturas/sala-fluxo-071-*`.
+- **Sala 3/4 no uso real** (adenda ao ADR-026/027; a vista de frente não muda): lugares fixos no sofá (quem volta ao
+  trabalho não baralha os outros; o excedente sai e não volta), quem passa do limite de 2 a andar espera a vez em vez
+  de saltar para o destino, uma caminhada nova espera pela anterior, o gestor sai a andar depois de uma aprovação sem
+  tarefa e a luz só apaga quando sai o último. Teste novo `tests/demo_fluxo_saltos_test.mjs`.
+
 ## Lite 0.7.0 (2026-12-01)
 
 A sala ganha vida (ADR-026 e ADR-027, fases 1–6 do parecer de 28/11), a vista 3/4 (ADR-028) e o modo demonstração

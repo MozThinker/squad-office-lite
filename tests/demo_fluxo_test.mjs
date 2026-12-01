@@ -15,8 +15,8 @@ const tf = (s) => em(s).tasks[0];
 const quem = (s) => tf(s)?.working ?? [];
 const activos = (s) => (tf(s)?.agents ?? []).filter((a) => a.active).map((a) => a.role);
 
-test("fluxo: fases por ordem no ciclo de 90 s e de novo no ciclo seguinte", () => {
-  assert.equal(F.CICLO_S, 90);
+test("fluxo: fases por ordem no ciclo de 120 s e de novo no ciclo seguinte", () => {
+  assert.equal(F.CICLO_S, 120);
   assert.deepEqual(F.FASES.map((f) => f[1]), ["pedido", "preparar", "ler", "delegar", "spec", "plan", "plano", "codigo", "testes", "revisao", "correcao",
     "verde", "pr", "ci", "aprovacao", "aprovada", "feito"]);
   const inicios = F.FASES.map((f) => f[0]);
@@ -25,17 +25,17 @@ test("fluxo: fases por ordem no ciclo de 90 s e de novo no ciclo seguinte", () =
     assert.equal(F.faseEm(ini * 1000).fase, k);
     assert.equal(F.faseEm((F.CICLO_S + ini + 0.5) * 1000).fase, k);
   }
-  assert.equal(F.faseEm(89999).fase, "feito");
-  assert.equal(F.faseEm(90000).ciclo, 1);
+  assert.equal(F.faseEm(119999).fase, "feito");
+  assert.equal(F.faseEm(120000).ciclo, 1);
   assert.equal(F.faseEm(-5).fase, "pedido");
   assert.equal(F.velDe("2"), 2); assert.equal(F.velDe("0"), 1); assert.equal(F.velDe("99"), 1); assert.equal(F.velDe(null), 1);
 });
 
 test("fluxo: determinístico (mesmos argumentos = mesmo estado) e com as chaves do servidor", () => {
-  for (let s = 0; s < 90; s += 0.5) {
+  for (let s = 0; s < F.CICLO_S; s += 0.5) {
     const a = em(s);
     assert.deepEqual(em(s), a);
-    assert.deepEqual(F.estadoFluxo(AGORA, (s + 90) * 1000, 1, CFG), a, `ciclo seguinte ${s}`);
+    assert.deepEqual(F.estadoFluxo(AGORA, (s + F.CICLO_S) * 1000, 1, CFG), a, `ciclo seguinte ${s}`);
     assert.deepEqual(Object.keys(a).sort(), [...CHAVES.topo].sort());
     assert.equal(a.tasks.length <= 1, true);
     for (const t of a.tasks) {
@@ -56,8 +56,8 @@ test("fluxo: determinístico (mesmos argumentos = mesmo estado) e com as chaves 
 test("fluxo: cada fase acende quem trabalha e quem acabou fica feito", () => {
   assert.equal(tf(1), undefined);                                   // o pedido ainda é só um brief
   assert.equal(tf(5).status, "a preparar"); assert.deepEqual(quem(5), []);
-  assert.equal(tf(9).lead.act.kind, "ler");
-  assert.equal(tf(12).lead.act.kind, "delegar"); assert.deepEqual(quem(12), ["tech-lead"]);
+  assert.equal(tf(8).lead.act.kind, "ler");
+  assert.equal(tf(10).lead.act.kind, "delegar"); assert.deepEqual(quem(10), ["tech-lead"]);
   assert.deepEqual(activos(18), ["product-owner"]); assert.equal(tf(18).phases.SPEC, false);
   assert.deepEqual(activos(25), ["architect"]); assert.equal(tf(25).phases.SPEC, true);
   assert.ok(tf(25).agents.find((g) => g.role === "product-owner").finished);
@@ -70,28 +70,28 @@ test("fluxo: cada fase acende quem trabalha e quem acabou fica feito", () => {
     assert.deepEqual(new Set([b, f]), new Set(["editar", "testes"]));
   }
   assert.deepEqual(activos(52), ["test-engineer"]);
-  const rev = tf(57).agents.find((g) => g.active);
+  const rev = tf(63).agents.find((g) => g.active);
   assert.equal(rev.role, "code-reviewer"); assert.equal(rev.act, null); assert.match(rev.desc, /⚠️/);   // o balão mostra o aviso
-  assert.ok(em(57).feed.some((e) => e.role === "code-reviewer" && e.error));
-  assert.deepEqual(activos(61), ["backend-engineer"]);
-  assert.deepEqual(activos(65), ["test-engineer"]); assert.equal(tf(65).phases.QA, false);
-  assert.equal(tf(68).phases.QA, true); assert.match(tf(68).pr, /\(open\)$/); assert.equal(tf(68).lead.act.kind, "pr_aberto"); assert.equal(tf(68).gh.ci, null);
-  assert.equal(tf(72).gh.ci, "verde"); assert.equal(tf(72).lead.act.kind, "ci_verde");
+  assert.ok(em(63).feed.some((e) => e.role === "code-reviewer" && e.error));
+  assert.deepEqual(activos(72), ["backend-engineer"]);
+  assert.deepEqual(activos(85), ["test-engineer"]); assert.equal(tf(85).phases.QA, false);
+  assert.equal(tf(93).phases.QA, true); assert.match(tf(93).pr, /\(open\)$/); assert.equal(tf(93).lead.act.kind, "pr_aberto"); assert.equal(tf(93).gh.ci, null);
+  assert.equal(tf(96).gh.ci, "verde"); assert.equal(tf(96).lead.act.kind, "ci_verde");
   // aprovação chega, fica aprovada sozinha e o PR integra
-  assert.equal(em(70).aprovacoes.length, 0);
-  const a = em(76).aprovacoes[0];
+  assert.equal(em(96).aprovacoes.length, 0);
+  const a = em(99).aprovacoes[0];
   assert.equal(a.abertas, 1); assert.equal(a.decisoes[0].aberta, true);
-  assert.equal(tf(76).running, false); assert.equal(tf(76).status, "concluída");
-  assert.ok(em(76).espera.itens.some((x) => x.tipo === "aprovacao"));
-  const b = em(81).aprovacoes[0];
+  assert.equal(tf(99).running, false); assert.equal(tf(99).status, "concluída");
+  assert.ok(em(99).espera.itens.some((x) => x.tipo === "aprovacao"));
+  const b = em(114).aprovacoes[0];
   assert.equal(b.abertas, 0); assert.equal(b.decisoes[0].feito, "aprovado");
-  assert.equal(em(85).aprovacoes.length, 0);
-  assert.match(tf(85).pr, /\(merged\)$/); assert.equal(tf(85).gh.pr, "integrado"); assert.equal(em(85).espera.n, 0);
+  assert.equal(em(117).aprovacoes.length, 0);
+  assert.match(tf(117).pr, /\(merged\)$/); assert.equal(tf(117).gh.pr, "integrado"); assert.equal(em(117).espera.n, 0);
   // a sala acalma: ninguém activo e todos os que trabalharam feitos
-  assert.deepEqual(quem(85), []);
-  assert.ok(tf(85).agents.every((g) => g.finished && !g.active));
+  assert.deepEqual(quem(117), []);
+  assert.ok(tf(117).agents.every((g) => g.finished && !g.active));
   // custo plausível, a crescer até ao fim
-  assert.equal(tf(85).cost_usd, 2.84);
+  assert.equal(tf(117).cost_usd, 2.84);
   assert.ok(tf(40).cost_usd > tf(10).cost_usd && tf(40).cost_usd < 2.84);
 });
 
@@ -105,10 +105,10 @@ test("fluxo: Quadro só de leitura com o cartão a passar de coluna", () => {
   assert.deepEqual(col(1), [["brief", "a-fazer"]]);
   assert.deepEqual(col(5), [["dev", "em-curso"]]);
   assert.deepEqual(col(40), [["dev", "em-curso"]]);
-  assert.deepEqual(col(76), [["dev", "a-espera"], ["aprovacao", "a-espera"]]);
-  assert.deepEqual(col(81), [["dev", "a-espera"]]);
-  assert.deepEqual(col(85), [["dev", "feito"]]);
-  assert.equal(F.quadroFluxo(AGORA, 85000, 1, CFG).cartoes[0].custo_usd, 2.84);
+  assert.deepEqual(col(99), [["dev", "a-espera"], ["aprovacao", "a-espera"]]);
+  assert.deepEqual(col(114), [["dev", "a-espera"]]);
+  assert.deepEqual(col(117), [["dev", "feito"]]);
+  assert.equal(F.quadroFluxo(AGORA, 117000, 1, CFG).cartoes[0].custo_usd, 2.84);
   assert.deepEqual(F.quadroFluxo(AGORA, 40000, 1, CFG), F.quadroFluxo(AGORA, 40000, 1, CFG));
 });
 
@@ -169,7 +169,7 @@ test("fluxo.js só é carregado pelo demo.js com demo=fluxo e o selo é o mesmo"
 
 test("fluxo: avisos um de cada vez, 4 s, nenhum no Quadro nem no recomeço", () => {
   const a = (chave, visto) => ({ chave, visto });
-  // aos 74 s chegam 3 de uma vez: fica a aprovação
+  // aos 97 s (aprovacao) chegam 3 de uma vez: fica a aprovação
   const tres = [a("fim:t", 1000), a("apr:dev/agenda-barbearia-publicar.md", 1000), a("pr:dev/t", 1000)];
   assert.deepEqual(F.avisosAFechar(tres, 1500, false, "aprovacao"), ["fim:t", "pr:dev/t"]);
   // sem aprovação fica o mais recente
@@ -185,13 +185,13 @@ test("fluxo: avisos um de cada vez, 4 s, nenhum no Quadro nem no recomeço", () 
 
 test("fluxo: a aprovação do guião tem as chaves do servidor e acende o gestor da sala do fluxo (não a 1.ª sala)", async () => {
   const V = await import("../static/sala_vida.js");
-  const a = em(76).aprovacoes;
+  const a = em(99).aprovacoes;
   assert.equal(a.length, 1);
   assert.deepEqual(Object.keys(a[0]).sort(), [...CHAVES.aprovacao].sort());
   const por = V.aprovacoesDaSala(a, CFG.squads.map((s) => s.id));
   assert.equal(por.dev.length, 1);
   assert.equal(por.notas.length, 0);
-  assert.equal(V.aprovacoesDaSala(em(81).aprovacoes, ["notas", "dev"]).dev.length, 0); // aprovada: a mão baixa
+  assert.equal(V.aprovacoesDaSala(em(114).aprovacoes, ["notas", "dev"]).dev.length, 0); // aprovada: a mão baixa
 });
 
 test("demo (ADR-028): squad de sessão com lead fora da Dev → 2 a 4 agentes inventados, um lugar cada na genérica 3/4; Dev e sessões da Dev como antes", async () => {
@@ -215,5 +215,5 @@ test("demo (ADR-028): squad de sessão com lead fora da Dev → 2 a 4 agentes in
   }
   assert.ok(vistos.size >= 4, [...vistos].join());
   // o guião do fluxo percorre-se até ao fim com uma squad genérica na config
-  for (let s = 0; s < 90; s += 3) assert.ok(F.estadoFluxo(AG, s * 1000, 1, cfg).tasks.length <= 1);
+  for (let s = 0; s < F.CICLO_S; s += 3) assert.ok(F.estadoFluxo(AG, s * 1000, 1, cfg).tasks.length <= 1);
 });

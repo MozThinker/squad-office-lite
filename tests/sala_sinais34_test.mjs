@@ -231,6 +231,15 @@ test("CA-7: aprovação sem squad → «!» e «precisa de ti» no lead da 1.ª 
   }
 });
 
+test("CA-5 (0.7.1): tarefa parada sem aprovações — o gestor saiu (ausente) e o balão de fim não fica sobre a cadeira vazia; com aprovação fica", () => {
+  const t = tk("demo-dev-1");
+  Object.assign(t, { running: false, status: "concluída", working: [] });
+  const fora = H.svg("dev", t), [x, y] = C3.caixas(fora.sala).balao["tech-lead"].slice(0, 2).map((v) => v / 2), bal = C3.pinta(C3.MOVEIS.balao, x, y);
+  assert.equal(SV.pose("tech-lead"), "ausente");
+  assert.ok(!fora.sinais.includes(bal), "balão na cadeira vazia");
+  assert.ok(H.svg("dev", t, [{ ...ST.aprovacoes[0], squad: "dev" }]).sinais.includes(bal), "mão no ar: balão");
+});
+
 test("CA-15/CA-16: Replay — pose final sem andar, sem espera viva nem foco; relógio = hora do quadro no fuso; muda ao minuto", () => {
   const t = tarefa("dev", DEVP), ver = (ms) => { H.rp({ agora: () => ms, sufixo: () => " · replay" }); try { return H.svg("dev", t); } finally { H.rp(null); } };
   const R1 = ver(Date.parse("2026-11-30T08:15:20Z"));

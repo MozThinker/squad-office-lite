@@ -1060,6 +1060,23 @@ de 2 e é substituído ou, se só se levanta/senta, acaba logo, em vez de seguir
 
 **Reverter:** tirar `vida?.copa()` do `room()` e o ramo `"copa"` de `poses()` (volta o «acaba → sai»).
 
+**Adenda (2026-12-01, Lite 0.7.1) ao ADR-026 e a este ADR · 3/4 sem saltos:** na gravação do `/?demo=fluxo` da 0.7.0
+as personagens teleportavam (o 3.º a andar ia directo para a pose final, uma caminhada substituída recomeçava no início
+do percurso novo, a copa reordenava-se quando alguém voltava ao trabalho, no fim da tarefa o sofá esvaziava de uma vez e
+o gestor sumia depois da aprovação). Só na 3/4 (`sala.G`; a frente fica igual byte a byte e no comportamento):
+- **Lugares fixos na copa:** a ordem passa a ser a **primeira** hora de fim do papel (empate pelo `SEATS`); quem volta ao
+  trabalho deixa o lugar reservado (`null` na `copa`) e o excedente sai pela porta e não volta ao sofá.
+- **Fila em vez de salto:** continua o limite de 2 a andar, mas quem excede espera a vez na origem (secretária, sofá ou
+  fora da sala) e anda quando houver vaga (`vez()`, pura); uma caminhada nova do mesmo papel espera que a anterior
+  acabe (começa onde ela acaba). Parado/reduzir movimento/Replay: só poses finais, como antes.
+- **O gestor sai a andar** quando a aprovação é resolvida sem tarefa (antes «baixava» para ausente e sumia); sem
+  tarefa nem aprovação não há balão sobre a cadeira vazia.
+- **A luz apaga quando acaba o último que sai** nessa sondagem (antes 1,5 s depois do 1.º).
+Guião do `fluxo`: ciclo de **120 s** (era 90) para cada fase de trabalho dar para entrar a andar e ≥ 3 s sentado.
+Teste: `tests/demo_fluxo_saltos_test.mjs` (2 ciclos a 15 fps, falha com salto > 8 u, aparecer/sumir fora da porta ou
+fase de trabalho sem quem a faz sentado). Saltos que ficam no uso real (raros): `ausente → copa` entre duas sondagens,
+`ausente → mão no ar` sem tarefa (o gestor surge de pé), e o `&vel=` > 1 do modo demo (a caminhada não acelera).
+
 ## ADR-028 · Sala em vista 3/4 com a planta A+ do Office e `squads[].vista` (2026-11-30)
 **Contexto:** no `main` todas as squads usavam a planta da Dev de frente: uma squad criada por modelo mostrava secretárias
 de papéis que não tem e juntava os agentes no «Biscate». O Office tem a sala 3/4 com a planta A+ (os seus ADR-030…036 e o

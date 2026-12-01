@@ -58,17 +58,17 @@ There are two ways to install the Lite:
    [Claude credentials](#claude-credentials)).
    Install `gh` following the [official instructions for Ubuntu](https://github.com/cli/cli/blob/trunk/docs/install_linux.md);
    for `gh auth login`, preferably use a [token limited to the Office repositories](#github-token).
-3. **Download and install the Office.** The URL is pinned to the version (`v0.7.0`), so you always read the same
+3. **Download and install the Office.** The URL is pinned to the version (`v0.7.1`), so you always read the same
    script that the book and this README describe.
    **Careful way** (recommended: you read the script before running it):
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh
+   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh
    less get.sh
-   bash get.sh --versao 0.7.0
+   bash get.sh --versao 0.7.1
    ```
    **One command:**
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh | bash -s -- --versao 0.7.0
+   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh | bash -s -- --versao 0.7.1
    ```
    > This command downloads a script from the internet and runs it on your server, as your user. Only do it with
    > URLs you trust, and preferably read it first. `get.sh` checks the package's sha256: that catches a corrupted
@@ -81,14 +81,14 @@ There are two ways to install the Lite:
    that is what the careful way is for. Options (after `bash -s --` in the one-line command, or after `bash get.sh`):
    - `--sem-perguntas` (no questions): the answers come from the environment (see the header of `install.sh`;
      `OFFICE_GIT_NOME` and `OFFICE_GIT_EMAIL` for the git identity; without them, and with no identity in git, it only
-     warns). E.g.: `curl -fsSL …/get.sh | bash -s -- --versao 0.7.0 --sem-perguntas`;
-   - `--versao X.Y.Z`: installs that version instead of the latest (`… | bash -s -- --versao 0.7.0`);
+     warns). E.g.: `curl -fsSL …/get.sh | bash -s -- --versao 0.7.1 --sem-perguntas`;
+   - `--versao X.Y.Z`: installs that version instead of the latest (`… | bash -s -- --versao 0.7.1`);
    - any other options are passed on to `install.sh` (e.g. `--proxy traefik --rede <rede>`).
 
    **Optional origin check.** The sha256 only confirms that the package is not corrupted. To confirm that it was
    built by the public repository (GitHub attestation; needs `gh` logged in), download the package manually and run:
    ```bash
-   gh attestation verify squad-office-lite-0.7.0.tar.gz --repo MozThinker/squad-office-lite
+   gh attestation verify squad-office-lite-0.7.1.tar.gz --repo MozThinker/squad-office-lite
    ```
    Only versions published with an attestation pass. A failure here is a reason not to install and to report it (see
    [`SECURITY.en.md`](SECURITY.en.md)).
@@ -129,7 +129,7 @@ needs no restart. If you changed the `raizes`, run `./install.sh` again (it does
 
 The same `get.sh`, without `--versao` (it installs the latest published version; read the warning in “Installation”):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh | bash
 ```
 The installed version moves to `~/squad-office-lite.anterior-<data>` and the new one goes to `~/squad-office-lite`.
 `~/office-lite` (config, `.env`, credentials and data) is not touched by `get.sh`; `install.sh` only asks again for
@@ -452,17 +452,17 @@ your PC. You don't install `claude`, `gh`, `git` or Python: they come in the run
    ```bash
    mkdir -p ~/office && cd ~/office
    ```
-3. **Download the `compose.yaml`** for version 0.7.0. The Office and runner images are pinned by digest: what runs is
+3. **Download the `compose.yaml`** for version 0.7.1. The Office and runner images are pinned by digest: what runs is
    always what was published with this version.
    In PowerShell (it's `curl.exe`, not `curl`):
    ```powershell
-   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/compose.yaml
+   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/compose.yaml
    ```
    In the Terminal:
    ```bash
-   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/compose.yaml
+   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/compose.yaml
    ```
-   You can also download it with the browser, from the `v0.7.0` release page, and save it in this folder as
+   You can also download it with the browser, from the `v0.7.1` release page, and save it in this folder as
    `compose.yaml`. To change the port or the projects folder, see
    [Changing the port, the address or the projects folder](#changing-the-port-the-address-or-the-projects-folder) (optional).
    **On Linux**, create the `.env` with your user and group now, before step 4, so that the project files belong to
@@ -542,7 +542,7 @@ Without a `.env` the defaults apply. To change them, download the release's `env
 `compose.yaml` folder, remove the `#` from the lines you want to change and run `docker compose up -d` (on Linux you
 already have a `.env` from step 3: don't replace it, add the lines to it):
 ```powershell
-curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/env.example
+curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/env.example
 ```
 (in the Terminal, `curl` instead of `curl.exe`). The attachment is called `env.example` because GitHub renames
 attachments whose names start with a dot.
@@ -1146,7 +1146,8 @@ lançar» ("Approve and launch"), only when the kit's `lancar-aprovados` is on: 
 `<dados>/decisoes/.lancar-aprovados.json`, which the kit writes on every run (`{"v": 1, "ligado": true, "atualizado":
 <epoch>, "decisoes": {"<file>.md": "<state>"}}`; older than 10 min, or missing, counts as off). Off: «Lançamento
 desligado: aprovar só regista» ("launching is off: approving only records") and the button «Aprovar». Lines without a
-marker say «Aprovar só regista» ("approving only records"). The marker is hidden from the text; the line and the
+marker say «Aprovar só regista» ("approving only records"), except in action requests (`accoes-…`, ADR-021), where
+approving runs the action and they say «⚡ Aprovar executa esta acção» ("approving runs this action"). The marker is hidden from the text; the line and the
 queue don't change.
 
 **What the Office never does:** it doesn't edit or delete the `.md` files (mounted read-only), doesn't apply anything,
@@ -1446,8 +1447,8 @@ the repository, so the patterns also apply in the main checkout.
   from task metas and transcripts at 60×/180×/600×, with no new writes. The task panel shows how the run ended
   (ADR-013: denied tools and API errors, read from `claude.log`). **Demo:** `/?demo=1` shows the office with made-up
   data, without touching yours; `/?demo=fluxo` shows one made-up task going through the whole squad, from request to PR
-  (brief, SPEC, PLAN, parallel build, QA with a fix, PR and CI, an approval and «Feito»), in a 90 s loop, with a
-  read-only board and the approvals in view; `&vel=2` speeds it up (0.25–8, for recording) and `&t=50` starts 50 s in. The new `/api/state` fields are additive: `espera`, `falhas_exec`,
+  (brief, SPEC, PLAN, parallel build, QA with a fix, PR and CI, an approval and «Feito»), in a 120 s loop, with a
+  read-only board and the approvals in view; `&vel=2` speeds it up (0.25–8, for recording; in the 3/4 room it is only jump-free at `vel=1`, since walking does not speed up) and `&t=50` starts 50 s in. The new `/api/state` fields are additive: `espera`, `falhas_exec`,
   `tasks[].titulo/fim`, `tarefas/linhas/modelo/ramo` per agent and `today.inicio/intervalos`.
 - **A living room (0.7.0, ADR-026 and ADR-027):** each real state has a pose and a place; only changes between two polls animate
   (loading the page, switching rooms or opening a past task shows the final pose at once). Only those the task called

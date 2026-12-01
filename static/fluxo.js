@@ -1,33 +1,34 @@
 // Modo demonstração «fluxo» (/?demo=fluxo): uma tarefa inventada, «Agenda para uma barbearia», da ideia ao PR, em ciclo
-// de 90 s. O demo.js carrega este módulo por import() só com demo=fluxo e serve daqui o /api/state e o GET /api/quadro.
+// de 120 s. O demo.js carrega este módulo por import() só com demo=fluxo e serve daqui o /api/state e o GET /api/quadro.
 // Fases e papéis do produto real: brief na inbox (A fazer) → «a preparar» (ADR-025) → o líder lê e delega → SPEC.md
 // (product-owner) → PLAN.md (architect) → engenheiros em paralelo → QA.md (test-engineer, code-reviewer) → PR e CI →
 // aprovação → PR integrado (Feito). Tudo puro (testes em node): o tempo do guião e o relógio entram como argumentos.
 
 import { estadoDemo } from "./demo.js";
 
-export const CICLO_S = 90;
+export const CICLO_S = 120;
 // [início em s, chave, o que se vê]; cada fase dura até ao início da seguinte (a última até CICLO_S)
 export const FASES = [
   [0, "pedido", "o pedido chega: brief em «A fazer»"],
-  [4, "preparar", "a preparar: o cartão passa a «Em curso»"],
-  [8, "ler", "o líder lê o pedido"],
-  [11, "delegar", "o líder delega"],
-  [14, "spec", "SPEC: product-owner"],
-  [22, "plan", "PLAN: architect"],
-  [30, "plano", "o plano passa ao líder, que reparte"],
-  [34, "codigo", "construção em paralelo: backend e frontend"],
-  [50, "testes", "QA: test-engineer corre os testes"],
-  [56, "revisao", "QA: code-reviewer encontra um problema"],
-  [60, "correcao", "backend-engineer corrige"],
-  [64, "verde", "testes outra vez: verde"],
-  [67, "pr", "PR aberto"],
-  [71, "ci", "CI verde"],
-  [74, "aprovacao", "uma aprovação chega"],
-  [80, "aprovada", "a aprovação é aprovada"],
-  [83, "feito", "Feito: PR integrado, custo da tarefa; a sala acalma"],
+  [3, "preparar", "a preparar: o cartão passa a «Em curso»"],
+  [7, "ler", "o líder lê o pedido"],
+  [9, "delegar", "o líder delega"],
+  [11, "spec", "SPEC: product-owner"],
+  [20, "plan", "PLAN: architect"],
+  [28, "plano", "o plano passa ao líder, que reparte"],
+  [32, "codigo", "construção em paralelo: backend e frontend"],
+  [49, "testes", "QA: test-engineer corre os testes"],
+  [61, "revisao", "QA: code-reviewer encontra um problema"],
+  [69, "correcao", "backend-engineer corrige"],
+  [80, "verde", "testes outra vez: verde"],
+  [92, "pr", "PR aberto"],
+  [95, "ci", "CI verde"],
+  [97, "aprovacao", "uma aprovação chega"],
+  [113, "aprovada", "a aprovação é aprovada"],
+  [116, "feito", "Feito: PR integrado, custo da tarefa; a sala acalma"],
 ];
-const IDX = Object.fromEntries(FASES.map((f, i) => [f[1], i]));
+// os tempos são estes e só estes (na sala 3/4 andar demora até 15 s: cada fase de trabalho dá para entrar e ≥ 3 s sentado)
+const IDX = Object.fromEntries(FASES.map((f, i) => [f[1], i])), T = (k) => FASES[IDX[k]][0];
 
 // tempo do guião (ms desde o arranque, já multiplicado pela velocidade) → { s no ciclo, ciclo, fase, i }
 export function faseEm(ms) {
@@ -44,7 +45,7 @@ export function velDe(v) {
 }
 
 const TITULO = "Agenda para uma barbearia", BRIEF = "agenda-barbearia.md", APR = "agenda-barbearia-publicar.md";
-const PR = "https://github.com/exemplo/agenda-barbearia/pull/7", CUSTO = 2.84, COMPRIME = 30, FIM_S = 74;
+const PR = "https://github.com/exemplo/agenda-barbearia/pull/7", CUSTO = 2.84, COMPRIME = 30, FIM_S = T("aprovacao");
 const SQ0 = { id: "dev", nome: "Dev", lead: "tech-lead", formato: "worktree" };
 const iso = (ms) => new Date(ms).toISOString();
 const n2 = (x) => Math.round(x * 100) / 100;
@@ -60,22 +61,23 @@ const ACT = { editar: ["editar", "Edit"], ler: ["ler", "Read"], testes: ["testes
   pr_aberto: ["pr_aberto", null], ci_verde: ["ci_verde", null], pr_integrado: ["pr_integrado", null] };
 const AGENTES = [
   // [papel, desc, início, fim (s do ciclo)]
-  ["product-owner", "SPEC: critérios de aceitação", 14, 22],
-  ["architect", "PLAN: marcações e horários", 22, 30],
-  ["backend-engineer", "API de marcações", 34, 50],
-  ["frontend-engineer", "ecrã de marcação no telemóvel", 34, 50],
-  ["test-engineer", "testes de ponta a ponta", 50, 56],
-  ["code-reviewer", "⚠️ marcação dupla", 56, 60],
-  ["backend-engineer", "corrigir marcação dupla", 60, 64],
-  ["test-engineer", "testes: tudo verde", 64, 67],
+  ["product-owner", "SPEC: critérios de aceitação", T("spec"), T("plan")],
+  ["architect", "PLAN: marcações e horários", T("plan"), T("plano")],
+  ["backend-engineer", "API de marcações", T("codigo"), T("testes")],
+  ["frontend-engineer", "ecrã de marcação no telemóvel", T("codigo"), T("testes")],
+  ["test-engineer", "testes de ponta a ponta", T("testes"), T("revisao")],
+  ["code-reviewer", "⚠️ marcação dupla", T("revisao"), T("correcao")],
+  ["backend-engineer", "corrigir marcação dupla", T("correcao"), T("verde")],
+  ["test-engineer", "testes: tudo verde", T("verde"), T("pr")],
 ];
-// act de cada agente activo em s (o revisor fica sem act: o balão mostra o aviso da desc)
+// act de cada agente activo em s (o revisor fica sem act: o balão mostra o aviso da desc); a construção troca a meio
 function actDe(role, ini, s) {
+  const meio = (T("codigo") + T("testes")) / 2;
   if (role === "code-reviewer") return null;
-  if (role === "product-owner") return s < 17 ? "pensar" : "editar";
-  if (role === "architect") return s < 25 ? "ler" : "editar";
-  if (role === "backend-engineer") return ini === 34 ? (s < 42 ? "editar" : "testes") : "editar";
-  if (role === "frontend-engineer") return s < 42 ? "testes" : "editar";
+  if (role === "product-owner") return s < T("spec") + 3 ? "pensar" : "editar";
+  if (role === "architect") return s < T("plan") + 3 ? "ler" : "editar";
+  if (role === "backend-engineer") return ini === T("codigo") ? (s < meio ? "editar" : "testes") : "editar";
+  if (role === "frontend-engineer") return s < meio ? "testes" : "editar";
   return "testes";
 }
 const LIDER = { ler: "ler", delegar: "delegar", plano: "delegar", pr: "pr_aberto", ci: "ci_verde" };
@@ -83,7 +85,7 @@ const LIDER = { ler: "ler", delegar: "delegar", plano: "delegar", pr: "pr_aberto
 // /api/state do modo fluxo: o estadoDemo (histórico, consumo, totais) com a tarefa do guião como única tarefa e sem falhas
 export function estadoFluxo(agora, ms, semente = 1, cfg = {}) {
   const base = estadoDemo(agora, semente, cfg), { s, fase, i } = faseEm(ms), sala = salaDe(cfg), lead = sala.lead || "tech-lead";
-  // horas da tarefa, dos agentes e da actividade: 1 s do guião = 30 s (a tarefa «dura» ≈ 35 min); o act é sempre de agora
+  // horas da tarefa, dos agentes e da actividade: 1 s do guião = 30 s (a tarefa «dura» ≈ 47 min); o act é sempre de agora
   const at = (seg) => iso(agora - Math.max(0, s - seg) * COMPRIME * 1000), passou = (k) => i >= IDX[k];
   const id = `demo-${sala.id}-agenda-barbearia`, proj = projDe(cfg), nulo = { tarefas: null, linhas: null, modelo: null, ramo: null };
   const act = (k) => (k ? { kind: ACT[k][0], tool: ACT[k][1], error: false, at: iso(agora - 500) } : null);
@@ -96,15 +98,15 @@ export function estadoFluxo(agora, ms, semente = 1, cfg = {}) {
   });
   const lk = LIDER[fase], working = [...(lk ? [lead] : []), ...agents.filter((a) => a.active).map((a) => a.role)];
   const pr = passou("feito") ? `${PR} (merged)` : passou("pr") ? `${PR} (open)` : null;
-  const gh = { pr_url: pr ? PR : null, pr: passou("feito") ? "integrado" : pr ? "aberto" : null, ci: passou("ci") ? "verde" : null, at: pr ? at(67) : null };
+  const gh = { pr_url: pr ? PR : null, pr: passou("feito") ? "integrado" : pr ? "aberto" : null, ci: passou("ci") ? "verde" : null, at: pr ? at(T("pr")) : null };
   const t = passou("preparar") ? {
     id, squad: sala.id, project: proj, mode: "goal", status: vivo ? (passou("ler") ? "a correr" : "a preparar") : "concluída", running: vivo,
-    titulo: TITULO, branch: ramo, pr, started: at(4), finished: vivo ? null : at(FIM_S), last_activity: at(fimS), auto_resumes: 0, issues: [],
-    cost_usd: n2(CUSTO * Math.min(1, Math.max(0, s - 4) / (FIM_S - 4))), turns: Math.round(4 + 60 * Math.min(1, Math.max(0, s - 4) / (FIM_S - 4))),
-    duration_s: Math.round((fimS - 4) * COMPRIME), gh, progress: null,
+    titulo: TITULO, branch: ramo, pr, started: at(T("preparar")), finished: vivo ? null : at(FIM_S), last_activity: at(fimS), auto_resumes: 0, issues: [],
+    cost_usd: n2(CUSTO * Math.min(1, Math.max(0, s - T("preparar")) / (FIM_S - T("preparar")))),
+    turns: Math.round(4 + 60 * Math.min(1, Math.max(0, s - T("preparar")) / (FIM_S - T("preparar")))), duration_s: Math.round((fimS - T("preparar")) * COMPRIME), gh, progress: null,
     fim: vivo ? null : { recusas: 0, ferramentas: [], motivo: "completed", erro: false, http: null },
     resultado: vivo ? null : `PR #7 com a agenda: marcação, horários e confirmação por SMS (dados fictícios).`,
-    phases: { SPEC: s >= 22, PLAN: s >= 30, QA: s >= 67 }, working,
+    phases: { SPEC: passou("plan"), PLAN: passou("plano"), QA: passou("pr") }, working,
     lead: { role: lead, act: corre && lk ? act(lk) : null, stuck: false, ...nulo, tarefas: corre ? { feitas: agents.filter((a) => a.finished).length, total: AGENTES.length } : null },
     agents } : null;
   const tasks = t ? [t] : [];
@@ -124,7 +126,7 @@ export function estadoFluxo(agora, ms, semente = 1, cfg = {}) {
   if (t) {
     for (const [ini, k] of FASES) if (ini <= s && LIDER[k]) feed.push({ at: at(ini), role: lead, kind: ACT[LIDER[k]][0], tool: ACT[LIDER[k]][1], error: false });
     for (const [role, , ini] of AGENTES) if (ini <= s) feed.push({ at: at(ini), role, kind: role === "code-reviewer" ? "ler" : actDe(role, ini, ini), tool: role === "code-reviewer" ? "Read" : ACT[actDe(role, ini, ini)][1], error: role === "code-reviewer" });
-    if (passou("feito")) feed.push({ at: at(83), role: lead, kind: "pr_integrado", tool: null, error: false });
+    if (passou("feito")) feed.push({ at: at(T("feito")), role: lead, kind: "pr_integrado", tool: null, error: false });
   }
   const fd = feed.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 14).map((e) => ({ at: e.at, squad: sala.id, task: id, ...e }));
   const ini = t ? Date.parse(t.started) : agora;

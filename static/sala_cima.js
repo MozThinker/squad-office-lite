@@ -175,7 +175,7 @@ export function itens(E) {
 // balões e «zZ» (html), nos sinais
 function bz(E) {
   const Q = X34(E.sala).B, vis = new Set(E.ds.map((d) => d[0])), b = new Set(), o = [];
-  for (const [r, txt, kind] of E.bal) if (vis.has(r) && !b.has(r) && !(E.sv && E.sv.pose(r) == "fora")) { // quem ainda anda: sem balão
+  for (const [r, txt, kind] of E.bal) if (vis.has(r) && !b.has(r) && !(E.sv && ["fora", "ausente"].includes(E.sv.pose(r)))) { // quem ainda anda ou saiu: sem balão
     const [cx, cy] = centro(E.sala.seats[r]), [x, y] = Q.balao(cx, cy);
     b.add(r);
     o.push(`<g><title>${esc(txt)}</title>${pinta(MOVEIS.balao, x, y)}${pinta(Object.hasOwn(ICO, kind ?? "") ? ICO[kind] : ICO.generico, x + 2, y + 2)}</g>`);

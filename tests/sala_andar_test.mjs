@@ -91,9 +91,10 @@ async function camada(sala, { reduz = false } = {}) {
   globalThis.matchMedia = () => ({ matches: reduz });
   globalThis.document = { hidden: false, documentElement: { dataset: {} }, addEventListener: (n, f) => (ouvintes[n] = f),
     createElement: () => { const d = el(); Object.defineProperty(d, "innerHTML", { set() { d.children = [svg, btn]; } }); return d; }, createElementNS: el };
-  M.iniciar({ raiz: el(), cor: () => ({ c: "#ffa726", h: "#f9a825", s: "#ffcc80" }), nome: (r) => r, salas: () => ["dev"], repintar() {}, abrir() {} });
+  const raiz = el();
+  M.iniciar({ raiz, cor: () => ({ c: "#ffa726", h: "#f9a825", s: "#ffcc80" }), nome: (r) => r, salas: () => ["dev"], repintar() {}, abrir() {} });
   const render = (t, o = {}) => M.render(t, "dev", sala, o.aprovacoes || [], o.animate ?? true);
-  return { M, efeitos, ouvintes, render, btn };
+  return { M, efeitos, ouvintes, render, btn, raiz };
 }
 
 test("3/4: entrar usa a linha do tempo nova (≤ 15 s, recorte, senta-se em G.pe); de frente fica o andar de 1 500 ms em steps(12)", async () => {
@@ -117,14 +118,16 @@ test("3/4: entrar usa a linha do tempo nova (≤ 15 s, recorte, senta-se em G.pe
   d.M.concluir();
 });
 
-test("CA-20: 3/4 — máx. 2 a andar, o 2.º do mesmo render() arranca 700 ms depois (fill both, efeito ms + 700); render seguinte sem atraso", async () => {
+test("CA-20/CA-9: 3/4 — máx. 2 a andar: o 2.º do mesmo render() arranca 700 ms depois, o 3.º espera (fora da sala) que o 1.º acabe; render seguinte sem atraso", async () => {
   const c = await camada(D34);
   c.render(tarefa());
   c.render(entra("architect", "product-owner", "devops-engineer"));
-  assert.equal(c.efeitos.length, 2);
-  const [a, b] = c.efeitos.map((g) => g.qs[0].o);
-  assert.deepEqual([a.delay, b.delay, a.fill, b.fill], [0, 700, "both", "both"]);
+  assert.equal(c.efeitos.length, 3);
+  const [a, b, e] = c.efeitos.map((g) => g.qs[0].o);
+  assert.deepEqual([a.delay, b.delay, a.fill, b.fill, e.fill], [0, 700, "forwards", "forwards", "forwards"]); // a entrar: invisível até à vez
   assert.ok(b.duration <= 15e3);
+  assert.ok(Math.abs(e.delay - a.duration) < 50, `${e.delay} ≠ ${a.duration}`);
+  assert.ok(e.delay > 700 + 1500);
   c.M.concluir();
   const d = await camada(D34);
   d.render(tarefa());
@@ -133,6 +136,77 @@ test("CA-20: 3/4 — máx. 2 a andar, o 2.º do mesmo render() arranca 700 ms de
   assert.equal(d.efeitos.length, 2);
   assert.equal(d.efeitos[1].qs[0].o.delay, 0);
   d.M.concluir();
+});
+
+// posição (u) de um keyframe do andar 3/4: translate(xpx,ypx)
+const xy = (k) => k.transform.match(/-?[\d.]+/g).map(Number);
+test("CA-10: 3/4 — caminhada substituída a meio: a nova espera que a anterior acabe (invisível) e começa onde ela acaba", async () => {
+  const c = await camada(D34), fe = tarefa({ agents: [ag("architect", { finished: true, end: "2026-12-01T10:00" })] });
+  c.render(tarefa());
+  c.render(entra("architect"));
+  c.render(fe); // acabou antes de chegar: vai para a copa
+  assert.equal(c.efeitos.length, 2);
+  const [a, b] = c.efeitos.map((g) => g.qs[0]);
+  assert.equal(b.o.fill, "forwards");
+  assert.ok(Math.abs(b.o.delay - a.o.duration) < 50, `${b.o.delay} ≠ ${a.o.duration}`);
+  const [p, q] = [xy(a.kf.at(-1)), xy(b.kf[0])];
+  assert.ok(Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) <= 8, `${p} → ${q}`);
+  assert.equal(c.M.pose("architect"), "fora");
+  c.M.concluir();
+  assert.equal(c.M.pose("architect"), "copa");
+});
+
+test("CA-10: 3/4 — cortar a caminhada que continua outra corta também a anterior (nunca 2 bonecos do mesmo papel)", async () => {
+  const APRS = [{ fonte: "geral", ficheiro: "a.md", titulo: "Pedido", criado: "2026-11-30", abertas: 1, squad: "dev" }];
+  const c = await camada(D34), parada = tarefa({ running: false, status: "concluída" });
+  c.render(parada);
+  c.render(tarefa()); // o gestor entra
+  c.render(parada); // e sai (encadeada)
+  assert.deepEqual(c.efeitos.map((g) => g.qs[0].o.fill), ["forwards", "forwards"]);
+  const fora = c.efeitos.map((g) => () => (g.saiu = true));
+  c.efeitos.forEach((g, i) => (g.remove = fora[i]));
+  c.render(parada, { aprovacoes: APRS }); // levanta a mão: sem andar, corta
+  assert.deepEqual(c.efeitos.slice(0, 2).map((g) => !!g.saiu), [true, true]);
+  assert.equal(c.M.pose("tech-lead"), "mao-no-ar");
+  c.M.concluir();
+});
+
+test("CA-20 (0.7.1): 3/4 — concluir() a meio da fila (separador escondido, Replay): quem espera e quem anda acabam já, na pose final", async () => {
+  const c = await camada(D34), rs = ["architect", "product-owner", "devops-engineer"];
+  c.render(tarefa());
+  c.render(entra(...rs));
+  assert.equal(c.efeitos.length, 3);
+  c.efeitos.forEach((g) => (g.remove = () => (g.saiu = true)));
+  assert.equal(c.M.pose("devops-engineer"), "fora"); // o 3.º espera fora da sala
+  c.M.concluir();
+  assert.deepEqual(c.efeitos.map((g) => !!g.saiu), [true, true, true]);
+  assert.deepEqual(rs.map((r) => c.M.pose(r)), ["sentado", "sentado", "sentado"]);
+});
+
+test("V2: no fim da tarefa a luz apaga quando acaba o último que sai (3/4, com fila); de frente 1 500 ms depois", async (t) => {
+  let agora = 0;
+  const pn = Object.getOwnPropertyDescriptor(globalThis, "performance");
+  Object.defineProperty(globalThis, "performance", { value: { now: () => agora }, configurable: true });
+  t.after(() => Object.defineProperty(globalThis, "performance", pn));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const passo = (ms) => { agora += ms; t.mock.timers.tick(ms); };
+  const ags = [ag("product-owner", { finished: true, end: "2026-12-01T10:00" }), ag("architect", { finished: true, end: "2026-12-01T10:01" }),
+    ag("devops-engineer", { finished: true, end: "2026-12-01T10:02" })], fim = tarefa({ agents: ags, running: false, status: "concluída" });
+  for (const [sala, n] of [[D34, 4], [DEV, 2]]) {
+    const c = await camada(sala);
+    c.render(tarefa({ agents: ags }), { animate: false });
+    assert.equal(c.raiz.dataset.luz, "acesa");
+    c.render(fim); // 3 do sofá e o gestor saem
+    const ws = c.efeitos.filter((g) => g.qs?.[0]?.o || g.o), fins = ws.map((g) => { const o = g.qs?.[0]?.o?.duration ? g.qs[0].o : g.o; return (o.delay || 0) + o.duration; });
+    assert.equal(ws.length, n, sala === D34 ? "3/4: todos andam" : "frente: 2 andam");
+    const ultimo = sala === D34 ? Math.max(...fins) : 1500;
+    assert.ok(sala !== D34 || ultimo > 1500 + 3000, String(ultimo)); // na fila, bem depois do atraso fixo
+    passo(ultimo - 1);
+    assert.equal(c.raiz.dataset.luz, "acesa", `${sala === D34 ? "3/4" : "frente"}: ainda há quem ande`);
+    passo(2);
+    assert.equal(c.raiz.dataset.luz, "apagada");
+    c.M.concluir();
+  }
 });
 
 test("3/4: sem caminho limpo na planta (G.ce null) entra directo e não conta para os 2; de frente anda", () => {

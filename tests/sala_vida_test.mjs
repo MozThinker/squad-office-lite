@@ -600,10 +600,10 @@ test("CA-21: /?demo=1 tem o architect na copa; /?demo=fluxo enche a copa com 4 e
   const fl = (s) => vista(F.estadoFluxo(AG, s * 1000, 1, CFG).tasks[0]);
   assert.equal(F.faseEm(53000).fase, "testes");
   assert.deepEqual(fl(53).copa, ["product-owner", "architect", "backend-engineer", "frontend-engineer"]);
-  assert.equal(F.faseEm(58000).fase, "revisao");
-  assert.deepEqual(fl(58).copa, ["product-owner", "architect", "backend-engineer", "frontend-engineer"]);
-  assert.equal(SV.poses(fl(58))["test-engineer"], "ausente");
-  assert.equal(SV.poses(fl(58))["code-reviewer"], "sentado");
+  assert.equal(F.faseEm(63000).fase, "revisao");
+  assert.deepEqual(fl(63).copa, ["product-owner", "architect", "backend-engineer", "frontend-engineer"]);
+  assert.equal(SV.poses(fl(63))["test-engineer"], "ausente");
+  assert.equal(SV.poses(fl(63))["code-reviewer"], "sentado");
 });
 
 test("copa (DOM): quem vai a andar não está na copa; no fim do passo aparece sentado no lugar; o Replay só tem a mobília", async () => {

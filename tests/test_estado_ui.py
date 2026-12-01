@@ -91,7 +91,11 @@ class MovimentoTest(unittest.TestCase):
 
     def test_ca32_js_respeita_animacoes_desligadas(self):
         html = ler("index.html")
-        self.assertEqual(html.count('matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.anim === "off"'), 2)
+        self.assertNotIn('matchMedia("(prefers-reduced-motion: reduce)")', html)   # o voo e o confete saíram para o sala_vida.js
+        # a sala com vida (sala_vida.js) só desenha poses finais com reduced-motion, «Animações» desligado ou o separador escondido
+        vida = ler("sala_vida.js")
+        self.assertIn('anim: document.documentElement.dataset.anim, oculto: document.hidden', vida)
+        self.assertIn('!!(reduz || anim === "off" || oculto)', vida)
         for f in ("quadro.js", "lateral.js"):
             self.assertIn('const reduz = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.anim === "off";', ler(f))
         d = ler("definicoes.js")

@@ -124,7 +124,7 @@ class ValidarTest(unittest.TestCase):
                                          "claude_projects": "~/.claude/projects"})
         self.assertEqual(cfg["squads"], [{"id": "dev", "nome": "Dev", "lead": "tech-lead", "personagem": None,
                                           "formato": "worktree", "tipos": ["feat", "fix"], "modos": ["goal", "task"],
-                                          "modelo": None}])
+                                          "modelo": None, "vista": "cima"}])
         self.assertEqual(cfg["projectos"], [{"id": "loja", "nome": "Loja", "glifo": "◆", "repo": "loja"}])
         self.assertEqual(cfg["colunas"], {"ideias": "Ideias", "a-fazer": "A fazer", "em-curso": "Em curso",
                                           "a-espera": "À espera de Utilizador", "feito": "Feito"})
@@ -197,7 +197,7 @@ class ValidarTest(unittest.TestCase):
                                        "personagem": "Lia"}], ))
         self.assertEqual(cfg["squads"][1], {"id": "marketing", "nome": "Marketing", "lead": "cmo",
                                             "personagem": "Lia", "formato": "sessao", "tipos": [], "modos": [],
-                                            "modelo": None})
+                                            "modelo": None, "vista": "cima"})
         self.assertEqual(validar(com(squads=[dict(sq, modos=["task"])]))["squads"][0]["modos"], ["task"])
 
     def test_projectos(self):
@@ -324,6 +324,26 @@ class ValidarTest(unittest.TestCase):
         self.assertEqual(validar(ler_yaml(yaml))["squads"][0]["modelo"], "haiku")
         # /api/config igual (CA-7): o modelo não sai no público
         self.assertNotIn("modelo", officecfg.publico(cfg, None)["squads"][0])
+
+    def test_squads_vista(self):  # D-8: opcional, cima (omissão) ou frente; erro sem ecoar o valor
+        sq = {"id": "dev", "nome": "Dev"}
+        self.assertEqual(validar(com(squads=[sq]))["squads"][0]["vista"], "cima")
+        for v in ("cima", "frente"):
+            with self.subTest(v=v):
+                self.assertEqual(validar(com(squads=[dict(sq, vista=v)]))["squads"][0]["vista"], v)
+        for mau in ("", "Cima", "lado", " cima", "frente\n", 1, True, None, ["cima"], {}):
+            with self.subTest(mau=mau):
+                with self.assertRaises(ConfigErro) as cm:
+                    validar(com(squads=[dict(sq, vista=mau)]))
+                self.assertEqual(str(cm.exception), "squads[0].vista: tem de ser cima ou frente")
+        yaml = ("squads:\n  - id: dev\n    nome: Dev\n    vista: frente\n  - id: ops\n    nome: Ops\n"
+                "    formato: sessao\nprojectos:\n  - id: loja\n    nome: L\n")
+        cfg = validar(ler_yaml(yaml))
+        self.assertEqual([s["vista"] for s in cfg["squads"]], ["frente", "cima"])
+        self.assertEqual([s["vista"] for s in officecfg.publico(cfg, None)["squads"]], ["frente", "cima"])
+        with self.assertRaises(ConfigErro) as cm:
+            validar(ler_yaml(yaml.replace("vista: frente", "vista: Lado")))
+        self.assertNotIn("Lado", str(cm.exception))
 
     def test_invisiveis(self):  # CA-22: Cf/Co/Cs recusados (salvo ZWJ), em qualquer texto ou chave
         for ch in ("\u202e", "\u200b", "\ufeff", "\ue000", "\u2066"):

@@ -42,7 +42,7 @@ body[data-view="quadro"] :is(#aprovacoes, #barra, #rooms, #filt, #tabs, main, #f
 /* D2: escritório 3/5 e #info 2/5 (≥ 340 px); ≤ 900 px numa coluna */
 main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 16px; padding: 16px; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } #info { height: auto; max-height: 70dvh; } }
-#office { background: var(--well); border: 1px solid var(--line); }
+#office { position: relative; background: var(--well); border: 1px solid var(--line); }
 #office svg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 /* altura do escritório; um só scroll, o do painel */
 aside { background: var(--panel); border: 1px solid var(--line); padding: 14px; min-width: 0;
@@ -56,6 +56,8 @@ aside h2 { font-size: 14px; margin: 0 0 4px; }
 .steps span { flex: 1; text-align: center; font-size: 12px; padding: 4px 0; background: var(--sunk); color: var(--muted); }
 .steps span.done { background: var(--ok-bg); color: var(--ok); }
 .steps span.now { background: var(--now-bg); color: var(--warn); }
+.steps span.bad { background: var(--bad-bg); color: var(--bad); }
+
 /* barra de progresso */
 .prog { margin: 12px 0; } .prog .steps { margin: 0 0 6px; } .prog-t { margin-top: 4px; color: var(--muted); font-size: 13px; }
 .prog-m { height: 6px; background: var(--sunk); outline: 1px solid var(--line); }
@@ -98,16 +100,83 @@ details summary:focus-visible { outline: 1px solid var(--focus); outline-offset:
 /* alto contraste: foco amarelo de 2 px em todos os controlos (os outros temas mantêm o anel do browser) */
 [data-theme="contraste"] :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes blink { 50% { opacity: .2; } }
-svg .typeA { animation: blink .5s steps(1) infinite; }
-svg .typeB { animation: blink .5s steps(1) infinite reverse; }
-svg .glow { animation: blink 1.2s steps(2) infinite; }
+/* quem lê mexe a cabeça 1 px (2,4 s), mãos paradas; o ecrã do monitor fica fixo com o ícone do kind (sala_vida.js) */
+svg .work:has(~ .sv-ler) .cab { animation: sv-cab 2.4s steps(1) infinite; }
+/* quem escreve (editar/terminal) alterna as mãos 1 px, 4 trocas/s; testes e o resto 2/s (ADR-026, adenda). Parado na pose
+   de escrever com reduzir movimento (svg * abaixo), data-anim=off e separador escondido (#office[data-oculto]) */
+svg .sv-escrever .sv-ta { animation: sv-ta var(--dur-longa) steps(1) infinite; }
+svg .sv-escrever .sv-tb { animation: sv-tb var(--dur-longa) steps(1) infinite; }
+svg .sv-devagar .sv-ta { animation: sv-ta calc(var(--dur-longa) * 2) steps(1) infinite; }
+svg .sv-devagar .sv-tb { animation: sv-tb calc(var(--dur-longa) * 2) steps(1) infinite; }
+@keyframes sv-ta { 50% { transform: translateY(-1px); } 100% { transform: translateY(-1px); } }
+@keyframes sv-tb { 0% { transform: translateY(-1px); } 50% { transform: none; } }
+[data-anim="off"] svg .sv-ta, [data-anim="off"] svg .sv-tb, #office[data-oculto] .sv-ta, #office[data-oculto] .sv-tb, #office[data-oculto] .cab { animation: none; }
+@keyframes sv-cab { 50% { transform: translateY(1px); } }
+
 svg .idle { opacity: .55; }
 /* «z» parado (sem animação): só se mexe quem trabalha */
 @media (prefers-reduced-motion: reduce) { svg *, .dot.run { animation: none !important; } }
 /* v2: luz rotativa de CI vermelho (sem feixe com reduced-motion), etiqueta «preso?», «Agora:» */
-svg .beam { transform-origin: 19px 198px; animation: spin 1.6s linear infinite; }
+svg .beam, #sala-vida .sv-feixe { transform-origin: 19px 198px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { svg .beam { display: none; } }
+/* sala com vida (sala_vida.js): camada #sala-vida por cima do SVG (#sala), nunca refeita; só o «!» do gestor pulsa (5 × 2 s, acaba
+   fixo). Reduzir movimento e «Animações» desligado: o estado.css anula as animações e o módulo só desenha poses finais */
+#sala-vida { position: absolute; inset: 0; pointer-events: none; }
+#sala-vida .sv-pulso { animation: sv-pulso 2s steps(1) 5; }
+/* CI vermelho: o feixe dá 2 voltas de 1,5 s (8 posições por volta) e desaparece; com a sala com vida o feixe parado do index.html
+   nunca se vê (ficam a sirene, o véu, a casa QA e a etiqueta). Palmas e andar: 2 fotogramas alternados */
+#sala-vida .sv-feixe { animation: spin 1.5s steps(8) 2; }
+#office[data-luz] .beam { opacity: 0; }
+/* sala apagada (sem tarefa a correr; ≠ noite): véu neutro sobre o chão e as secretárias e candeeiros desligados */
+#office .sv-veu { opacity: 0; transition: opacity .4s steps(4); }
+#office[data-luz="apagada"] .sv-veu { opacity: .5; }
+#office[data-luz="apagada"] .amb-l { opacity: 0; }
+
+svg .sv-a { animation: sv-alt .3s steps(1) 4; }
+svg .sv-b { opacity: 0; animation: sv-alt2 .3s steps(1) 4; }
+@keyframes sv-alt { 50% { opacity: 0; } }
+@keyframes sv-alt2 { 50% { opacity: 1; } }
+#sala-vida :is(.sv-a, .sv-b) { animation-iteration-count: 5; }
+.v34 :is(.sv-a, .sv-b) { animation-duration: 2s; animation-iteration-count: 1; } /* 3/4: palmas a 1 troca/s (ADR-026) */
+
+@keyframes sv-pulso { 50% { opacity: .6; } }
+#sala-vida .sv-gestor { position: absolute; pointer-events: auto; background: none; border: 0; padding: 0; cursor: pointer; }
+#sala-vida .sv-gestor:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* sala 3/4 (ADR-028, porta do Office; sala_cima.js e sala_cenario.js): pixels inteiros — 320 px (×2) de 352 a 699 px e, a partir
+   de 700 px, o maior múltiplo de 160 px que caiba (×5 = 800 px), num x inteiro; de frente fica como estava */
+@media (min-width: 352px) and (max-width: 699px) {
+  #office:has(> #sala svg.v34) { width: 322px; margin-inline: auto; margin-inline-start: round(down, (100% - 322px) / 2, 1px); }
+}
+@media (min-width: 700px) {
+  #office:has(> #sala svg.v34) { --w: min(800px, round(down, 100% - 2px, 160px)); width: calc(var(--w) + 2px); margin-inline-start: round(down, (100% - var(--w) - 2px) / 2, 1px); }
+}
+/* candeeiros acesos com a sala acesa; parados opacos (os braços ficam fora do .idle); o feixe do CI roda na placa da parede (a
+   translação vai no próprio transform: o Chromium ignora «translate» durante a animação) */
+#office[data-luz="apagada"] .v34 .luz { opacity: 0; }
+.v34 .idle { opacity: 1; }
+#office:has(svg.v34) #sala-vida .sv-feixe { transform: translate(197px, -170px); animation: spin34 1.5s steps(8) 2; }
+@keyframes spin34 { from { transform: translate(197px, -170px) rotate(0); } to { transform: translate(197px, -170px) rotate(360deg); } }
+/* espera viva: quem espera respira (.ev-r: a cabeça desce 1 px, 2 trocas por ciclo de 3–5 s) e pestaneja (.ev-o: olhos fechados
+   1 fotograma, 2 % de 3–7 s); ritmo por lugar no style (sala_arte.js). Parado com reduzir movimento (svg * acima), data-anim=off
+   (estado.css), separador escondido e Replay */
+svg .ev-r { animation: ev-r var(--r) steps(1) var(--rd) infinite; }
+svg .ev-o { opacity: 0; animation: ev-o var(--o) steps(1) var(--od) infinite; }
+@keyframes ev-r { 50%, to { transform: translateY(1px); } }
+@keyframes ev-o { 98%, to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { svg .ev-r, svg .ev-o { animation: none; } }
+[data-anim="off"] svg :is(.ev-r, .ev-o), #office[data-oculto] :is(.ev-r, .ev-o), main:has(#replay) :is(.ev-r, .ev-o) { animation: none; }
+/* ambiente (sala_cenario.js): --n nome, --t duração (≥ 2 s), --d atraso negativo, --s passos; só transform e opacity, ≤ 1 px
+   (sobe/cai ≤ 4 px). Parado com reduzir movimento, data-anim=off, separador escondido e Replay; com a sala apagada só as plantas
+   (.am-p) e a luz da janela (.am-j, só de dia) */
+.v34 .am { animation: var(--n) var(--t) steps(var(--s)) var(--d) infinite; transform-box: fill-box; }
+.v34 .am-j { display: none; }
+#office[data-fase="dia"] .v34 .am-j { display: inline; }
+@keyframes am-sobe { to { transform: translateY(-4px); opacity: 0; } }
+@keyframes am-luz { 50% { opacity: var(--o, .55); } }
+@keyframes am-abana { 50% { transform: translateX(1px); } }
+@media (prefers-reduced-motion: reduce) { .v34 .am { animation: none; } }
+[data-anim="off"] .v34 .am, #office[data-oculto] .v34 .am, main:has(#replay) .v34 .am, #office[data-luz="apagada"] .v34 .am:not(.am-p, .am-j) { animation: none; }
 .tag { display: inline-block; padding: 0 5px; font-size: 12px; background: var(--warn); color: var(--on-warn); font-weight: 600; }
 .now { margin-top: 4px; font-size: 13px; }
 /* config inválida ou ausente: o servidor usa o exemplo e diz porquê */
@@ -211,9 +280,11 @@ body:is([data-view="quadro"], [data-view="biblioteca"]) #passos { display: none;
 @media (pointer: coarse) {
   :is(#rooms, #tabs, #filt, .btns, #who, #rd-f, #barra, #avisos, .pn) button, details summary, #rd-x, #rd-more, #ad-x, #q { min-height: 44px; min-width: 44px; }
   #who button { margin: 0 0 0 8px; }
+  #sala-vida .sv-gestor { min-width: 44px; min-height: 44px; }
+
 }
-/* v3: animações (confetti, voo, transições) desligadas com reduced-motion; o confetti e o voo também no JS */
-@media (prefers-reduced-motion: reduce) { #fly * { transition: none !important; } .av { animation: none; } }
+/* v3: animações (sala com vida, transições) desligadas com reduced-motion; a sala com vida também no JS (sala_vida.js) */
+@media (prefers-reduced-motion: reduce) { #sala-vida * { transition: none !important; } .av { animation: none; } }
 /* v3: barra de contadores (topo.js): 6 numa linha; a ≤ 600 px numa grelha 3×2 */
 #barra { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
 #barra button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; min-width: 0; padding: 2px 4px;

@@ -161,6 +161,24 @@ class ParseTest(Base):
         self.assertEqual(a["sha256"], sha(p))
         self.assertNotIn("corpo", a)
 
+    def test_squad(self):
+        # CA-7: «squad:» opcional do frontmatter, [A-Za-z0-9_-]{1,40}; sem a chave ou outro valor → None
+        casos = {"dev": "dev", "Dev_2-x": "Dev_2-x", "a" * 40: "a" * 40, "dev # comentário": "dev",
+                 "a b": None, "": None, "a" * 41: None, "équipa": None, "dev!": None, "١٢": None,
+                 "ghp_" + "A1b2" * 9: None, "sk-" + "x9" * 10: None}   # com cara de segredo (reader.mask) → None
+        for i, (v, want) in enumerate(casos.items()):
+            self.put(f"s{i:02}.md", pedido().replace("produto: ebook\n", f"produto: ebook\nsquad: {v}\n"))
+        self.put("t.md", pedido())
+        got = {a["ficheiro"]: a["squad"] for a in self.listar()}
+        self.assertEqual(got, {**{f"s{i:02}.md": w for i, w in enumerate(casos.values())}, "t.md": None})
+
+    def test_sem_squad_item_igual_ao_de_hoje(self):
+        self.put("a.md", pedido())
+        [a] = self.listar()
+        self.assertEqual(sorted(a), ["abertas", "criado", "datas", "decisoes", "estado", "ficheiro", "fonte",
+                                     "idade_dias", "resumo", "sha256", "squad", "titulo"])
+        self.assertIsNone(a["squad"])
+
     def test_titulo_resumo_e_datas_fallback(self):
         self.put("2026-10-23-sem-titulo.md", "---\nestado: pendente\ncriado: 2026-10-30\n---\n"
                  "## Contexto\nO resumo vem daqui.\n\nOutro.\n")
@@ -349,6 +367,19 @@ class HttpTest(Base):
         # cache invalidada: o estado seguinte já mostra «recebido»
         [a] = self.state()["aprovacoes"]
         self.assertEqual([(d["id"], d["recebido"]) for d in a["decisoes"]], [("P1", True), ("P2", False), ("P3", False)])
+
+    def test_post_com_squad_fila_v1_igual(self):
+        # CA-7: «squad» só no /api/state; o POST e o JSON da fila não mudam
+        self.p.write_text(self.p.read_text().replace("produto: ebook\n", "produto: ebook\nsquad: dev\n"))
+        [a] = self.state()["aprovacoes"]
+        self.assertEqual(a["squad"], "dev")
+        self.assertEqual(self.post()[0], 202)
+        [nome] = os.listdir(self.fila)
+        doc = json.loads((self.fila / nome).read_text())
+        self.assertEqual(list(doc), CHAVES)
+        self.assertEqual((doc["v"], doc["sha256"]), (1, sha(self.p)))
+        code, out = self.req("GET", "/api/aprovacao?fonte=marketing&ficheiro=2026-10-23-x.md")
+        self.assertEqual((code, set(out)), (200, {"fonte", "ficheiro", "titulo", "sha256", "corpo", "cortado"}))
 
     def test_post_sem_xff_usa_ip_da_ligacao_e_html_tal_e_qual(self):
         xss = "<script>alert(1)</script>"

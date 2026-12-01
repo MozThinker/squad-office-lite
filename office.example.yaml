@@ -18,6 +18,7 @@ squads:
     modos: [goal, task]
     # modelo da sessão principal desta squad (--model); sem esta chave, o runner.modelo (ou o do claude)
     # modelo: sonnet
+    # vista: cima   # cima (3/4, omissão) ou frente (desenho antigo)
 projectos:
   - id: exemplo
     nome: Exemplo

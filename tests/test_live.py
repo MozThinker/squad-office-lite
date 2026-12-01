@@ -314,6 +314,103 @@ class StuckDeadTest(LiveBase):
         self.assertEqual(server.build_state()["alerts"], {"count": 0, "items": []})
 
 
+class WaitingTest(LiveBase):
+    # comando longo (gravação, testes, build): o último tool_use sem resultado e o processo vivo = «a trabalhar»
+    BASH = {"command": "node gravar-video.mjs"}
+
+    def get(self, tid="T1"):
+        # «agora» = o NOW fixo (os casos junto ao limite não podem depender do relógio a meio da suite)
+        return next(t for t in server.build_state(NOW)["tasks"] if t["id"] == tid)
+
+    def beat(self, age, tid="T1"):
+        write(self.tasks / tid / "heartbeat", "", age_s=age)
+
+    def test_pending_alive_is_working(self):
+        # Bash em 1.º plano há 10 min, transcript e meta parados, heartbeat fresco: o lead continua sentado
+        self.task(lines=fake.tool_use("u1", "Bash", self.BASH, age=600), age=600, meta_age=600)
+        self.beat(30)
+        t = self.get()
+        self.assertEqual(t["working"], ["tech-lead"])
+        self.assertEqual((t["lead"]["act"]["kind"], t["lead"]["act"]["desde"], t["lead"]["stuck"]),
+                         ("terminal", iso(600), False))
+        self.assertNotIn("gravar-video", json.dumps(t))   # só o tipo da ferramenta, nunca o comando
+
+    def test_with_result_old_rule(self):
+        self.task(lines=fake.tool_use("u1", "Bash", self.BASH, age=600) + fake.tool_result("u1", age=590),
+                  age=590, meta_age=600)
+        self.beat(30)
+        self.assertEqual(self.get()["working"], [])
+
+    def test_pending_dead_or_no_heartbeat(self):
+        # heartbeat parado (morreu) ou ausente (lançador antigo): a regra antiga, ninguém «eterno»
+        for beat in (6 * 60, None):
+            with self.subTest(beat=beat):
+                self.reset()
+                self.task(lines=fake.tool_use("u1", "Bash", self.BASH, age=600), age=600, meta_age=600)
+                if beat is None:
+                    (self.tasks / "T1" / "heartbeat").unlink(missing_ok=True)
+                else:
+                    self.beat(beat)
+                self.assertEqual(self.get()["working"], [])
+
+    def test_pending_past_limit(self):
+        # o limite é o do «preso?»: Bash em 1.º plano STUCK_TERM_S, as outras ferramentas STUCK_S
+        for name, inp, lim in (("Bash", self.BASH, server.STUCK_TERM_S), ("WebFetch", {}, server.STUCK_S)):
+            for age, working in ((lim - 30, ["tech-lead"]), (lim + 30, [])):
+                with self.subTest(name=name, age=age):
+                    self.reset()
+                    self.task(lines=fake.tool_use("u1", name, inp, age=age), age=age, meta_age=age)
+                    self.beat(30)
+                    t = self.get()
+                    self.assertEqual((t["working"], t["lead"]["stuck"]), (working, not working))
+
+    def test_background_bash_and_delegar_not_waiting(self):
+        # Bash em fundo responde logo (o resultado chega); Agent pendente: quem trabalha é o subagente
+        for lines in (fake.tool_use("u1", "Bash", {"command": "x", "run_in_background": True}, age=600)
+                      + fake.tool_result("u1", age=599), fake.tool_use("u1", "Agent", age=600)):
+            with self.subTest(lines=lines[:80]):
+                self.reset()
+                self.task(lines=lines, age=599, meta_age=600)
+                self.beat(30)
+                self.assertEqual(self.get()["working"], [])
+
+    def test_subagent_long_bash(self):
+        self.task(lines=fake.tool_use("u0", "Agent", age=900), age=900, meta_age=900)
+        self.sub("T1", "a1", fake.tool_use("s1", "Bash", self.BASH, age=700), age=700)
+        self.sub("T1", "a2", fake.tool_use("s2", "Read", age=700) + fake.tool_result("s2", age=699), age=699,
+                 role="architect")
+        self.beat(30)
+        t = self.get()
+        self.assertEqual(t["working"], ["backend-engineer"])
+        a = {x["role"]: x for x in t["agents"]}
+        self.assertEqual((a["backend-engineer"]["active"], a["backend-engineer"]["act"]["kind"],
+                          a["architect"]["active"]), (True, "terminal", False))
+        # o mesmo com o lançador morto: ninguém a trabalhar
+        self.reset()
+        self.beat(6 * 60)
+        self.assertEqual(self.get()["working"], [])
+
+    def test_subagent_past_limit(self):
+        self.task(lines=fake.tool_use("u0", "Agent", age=1800), age=1800, meta_age=1800)
+        self.sub("T1", "a1", fake.tool_use("s1", "Bash", self.BASH, age=server.STUCK_TERM_S + 30),
+                 age=server.STUCK_TERM_S + 30)
+        self.beat(30)
+        t = self.get()
+        self.assertEqual((t["working"], t["agents"][0]["stuck"]), ([], True))
+
+    def test_meta_squad_alive_rule(self):
+        # squads por meta: o critério do «vivo» que já existe (a correr, sem heartbeat parado)
+        meta = {"id": "M1", "status": "a correr", "started_at": "2026-10-26T07:30:01", "session_id": "S1",
+                "claude_dir": "-srv-projectos-marketing", "mode": "diario"}
+        write_json(self.mkt / "M1" / "meta.json", meta, age_s=600)
+        write(self.claude / meta["claude_dir"] / "S1.jsonl", fake.tool_use("u1", "Bash", self.BASH, age=600),
+              age_s=600)
+        self.assertEqual(self.get("M1")["working"], ["cmo"])
+        self.reset()
+        write(self.mkt / "M1" / "heartbeat", "", age_s=6 * 60)   # morreu
+        self.assertEqual(self.get("M1")["working"], [])
+
+
 class GitHubTest(LiveBase):
     URL = "https://github.com/exemplo-org/joga/pull/282"
     FAIL = "build\tpass\t1m\thttps://x/1\ntest\tfail\t2m\thttps://x/2\n"   # gh pr checks sem TTY

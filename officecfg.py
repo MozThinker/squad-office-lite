@@ -15,7 +15,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo, available_timezones
 
 EXEMPLO = Path(__file__).resolve().parent / "office.example.yaml"
-VERSAO = "0.6.2"   # versão do produto: única fonte (runner: estado.json e doctor); = 1.ª «## Lite X.Y.Z» do CHANGELOG
+VERSAO = "0.7.0"   # versão do produto: única fonte (runner: estado.json e doctor); = 1.ª «## Lite X.Y.Z» do CHANGELOG
 
 SUB = {"tasks": "tasks", "inbox": "tasks/inbox", "quadro": "quadro", "quadro_lancar": "quadro-lancar",
        "decisoes": "decisoes", "decisoes_fila": "decisoes-fila", "push": "push", "biblioteca": "biblioteca",
@@ -311,10 +311,13 @@ def _squads(v):
     out = []
     for i, s in enumerate(_lista_de(v, "squads", 1, 6)):
         c = f"squads[{i}]"
-        _mapa_de(s, c, ("id", "nome", "lead", "personagem", "formato", "tipos", "modos", "modelo"), ("id", "nome"))
+        _mapa_de(s, c, ("id", "nome", "lead", "personagem", "formato", "tipos", "modos", "modelo", "vista"), ("id", "nome"))
         formato = s.get("formato", "worktree")
         if formato not in ("worktree", "sessao"):
             raise ConfigErro(f"{c}.formato: tem de ser worktree ou sessao")
+        vista = s.get("vista", "cima")
+        if not isinstance(vista, str) or vista not in ("cima", "frente"):
+            raise ConfigErro(f"{c}.vista: tem de ser cima ou frente")
         personagem, modelo = s.get("personagem"), s.get("modelo")
         n = {"id": _padrao(s["id"], f"{c}.id", _ID_SQUAD, "minúsculas, dígitos e -, 2 a 20"),
              "nome": _texto(s["nome"], f"{c}.nome", 1, 24),
@@ -323,7 +326,8 @@ def _squads(v):
              "formato": formato, "tipos": [], "modos": [],
              # modelo da sessão principal desta squad (--model); ganha ao runner.modelo
              "modelo": None if modelo is None else _padrao(modelo, f"{c}.modelo", _MODELO,
-                                                           "letras, dígitos, . _ -, até 64")}
+                                                           "letras, dígitos, . _ -, até 64"),
+             "vista": vista}
         if formato == "sessao":
             for k in ("tipos", "modos"):
                 if k in s:
@@ -589,7 +593,8 @@ def publico(cfg, aviso):
     return {
         "v": 1, "marca": cfg["marca"], "utilizador": {"nome": cfg["utilizador"]["nome"]}, "fuso": cfg["fuso"],
         "squads": [{"id": s["id"], "nome": s["nome"], "lead": s["lead"], "personagem": s["personagem"],
-                    "formato": s["formato"], "tipos": list(s["tipos"]), "modos": list(s["modos"])}
+                    "formato": s["formato"], "tipos": list(s["tipos"]), "modos": list(s["modos"]),
+                    "vista": s["vista"]}
                    for s in cfg["squads"]],
         "projectos": [{"id": p["id"], "nome": p["nome"], "glifo": p["glifo"], "cor": f"c{i % 8}"}
                       for i, p in enumerate(cfg["projectos"])],

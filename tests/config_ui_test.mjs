@@ -90,3 +90,13 @@ test("AC-a6: sem secções de crons/sondas e alertas só de tarefas", () => {
   const f = HTML.slice(HTML.indexOf("async function notifyAlert("), HTML.indexOf("\n}\n", HTML.indexOf("async function notifyAlert(")));
   assert.match(f, /if \(!k\.startsWith\("tarefa:"\)\) return;/);
 });
+
+test("squads[].vista (ADR-028): passa da config para a sala; ausente = 3/4 (só «frente» desliga); o gancho do paint() só pinta 3/4 com o módulo", () => {
+  const { ROOMS } = ctx({ squads: [{ ...sqd("a", "A", "tech-lead"), vista: "frente" }, { ...sqd("b", "B", "tech-lead"), vista: "cima" }, sqd("c", "C", "lider")] });
+  assert.deepEqual(Object.values(ROOMS).map((s) => s.vista), ["frente", "cima", undefined]);
+  assert.ok(FX.squads.every((s) => s.vista === "cima"));
+  assert.match(HTML, /V = null; if \(R\(\)\.vista != "frente"\) C3 \? \(V = C3\.sala\(R\(\), t\)\) : c3P \|\|= import\("\.\/sala_cima\.js"\)/);
+  assert.match(HTML, /V \? C3\.pintar\(\$\("#sala"\), \{[^\n]*\}\)\n {4}: setHtml\(\$\("#sala"\), room\(t\)\);/);
+  assert.equal(HTML.match(/import\("\.\/sala_cima\.js"\)/g).length, 1);
+  assert.doesNotMatch(HTML, /<script[^>]*sala_(cima|cenario|lugares)|modulepreload[^>]*sala_(cima|cenario|lugares)/);
+});

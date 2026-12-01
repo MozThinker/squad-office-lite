@@ -149,6 +149,15 @@ class ApiConfigTest(unittest.TestCase):
         self.assertEqual(cfg["colunas"][3], {"chave": "a-espera", "rotulo": "À espera de Rita"})
         self.assertEqual(cfg["lancar"], {"squads": ["ops"], "projectos": ["loja"]})
         self.assertNotIn("rita@exemplo.pt", json.dumps(cfg))
+        self.assertEqual(cfg["squads"][0]["vista"], "cima")
+
+    def test_vista_frente(self):  # D-8: a vista de cada squad vai sempre no /api/config
+        f = self.raiz / "office.yaml"
+        f.write_text("squads:\n  - id: dev\n    nome: Dev\n    vista: frente\n  - id: ops\n    nome: Ops\n"
+                     "projectos:\n  - id: loja\n    nome: Loja\n")
+        cfg = json.loads(self.arranca(f).get("/api/config")[1])
+        self.assertEqual([s["vista"] for s in cfg["squads"]], ["frente", "cima"])
+        self.assertIsNone(cfg["aviso"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,39 @@
+{
+ "marca": "Squad Office",
+ "fuso": "Europe/Lisbon",
+ "utilizador": {
+  "nome": "Ana"
+ },
+ "projectos": [
+  {
+   "id": "exemplo",
+   "nome": "Exemplo"
+  }
+ ],
+ "squads": [
+  {
+   "id": "dev",
+   "nome": "Dev",
+   "lead": "tech-lead",
+   "personagem": "Maestro",
+   "formato": "worktree",
+   "vista": "frente"
+  },
+  {
+   "id": "ops",
+   "nome": "Operações",
+   "lead": "sre",
+   "personagem": null,
+   "formato": "sessao",
+   "vista": "frente"
+  },
+  {
+   "id": "atendimento",
+   "nome": "Atendimento",
+   "lead": "responsavel",
+   "personagem": "Clara",
+   "formato": "sessao",
+   "vista": "frente"
+  }
+ ]
+}

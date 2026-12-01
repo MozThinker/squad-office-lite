@@ -63,6 +63,7 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 <link rel="stylesheet" href="office.css">
 <link rel="stylesheet" href="lateral.css">
 <link rel="stylesheet" href="estado.css">
+<link rel="modulepreload" href="sala_arte.js">
 </head>
 <body>
 <svg hidden style="display:none">
@@ -90,7 +91,7 @@ body { margin: 0; background: var(--bg); color: var(--text); }
   <input id="q" type="search" placeholder="pesquisar tarefa" aria-label="Pesquisar tarefas por projecto ou id" autocomplete="off"></div>
 <nav id="tabs" aria-label="Execuções"></nav>
 <main>
-  <section id="office" aria-label="Escritório da squad"></section>
+  <section id="office" aria-label="Escritório da squad"><div id="sala"></div></section>
   <aside id="info"><div id="info-s"></div><div id="info-t" role="tabpanel"></div></aside>
 </main>
 <section id="fabrica" aria-labelledby="fab-h">
@@ -152,8 +153,8 @@ const ROLES = {
 const rl = (r, s = R()) => { const b = ROLES[r] || (r === s?.lead ? { ...ROLES["tech-lead"], name: r, short: "Líder", full: "Líder da squad" } : ROLES.general);
   return r === s?.lead && s.personagem ? { ...b, name: s.personagem } : b; };
 const label = (r, s) => `${rl(r, s).name} (${rl(r, s).short})`;
-// Salas: uma por squad da config, todas com a planta da Dev; o líder senta-se no lugar do tech-lead. Secretárias opcionais só
-// aparecem quando usadas; posição de cada personagem (canto sup. esq. do sprite, antes da escala ×2), viewBox 320×258
+// Salas de frente: planta da Dev, o líder no lugar do tech-lead, opcionais só quando usadas (a 3/4: sala_cima.js); canto do
+// sprite antes da escala ×2, viewBox 320×258
 const SEATS = { "product-owner": [27, 62], "architect": [91, 62], "tech-lead": [155, 62], "devops-engineer": [219, 62], "infra-engineer": [283, 62],
   "backend-engineer": [27, 140], "frontend-engineer": [91, 140], "test-engineer": [155, 140], "code-reviewer": [219, 140], "security-reviewer": [283, 140],
   "ajudante": [219, 210], "general": [283, 210] };
@@ -163,7 +164,7 @@ function salasDe(c) {
     const seats = { ...SEATS }, p = seats["tech-lead"];
     if (s.lead !== "tech-lead") { delete seats["tech-lead"]; delete seats[s.lead]; seats[s.lead] = p; }
     return [s.id, { name: s.nome, lead: s.lead, personagem: s.personagem || null, fases: s.formato === "worktree", coord: "a coordenar a squad",
-      optional: ["general", "ajudante"].filter((r) => r !== s.lead), seats }];
+      optional: ["general", "ajudante"].filter((r) => r !== s.lead), seats, vista: s.vista }];
   }));
 }
 const leadOf = (t) => ROOMS[sq(t)];
@@ -182,8 +183,8 @@ const SPRITE = [
 const SKIN = ["#ffcc80", "#d7a27a", "#8d5b3e", "#f1c27d", "#c68642"];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const R = () => ROOMS[roomKey] || ROOMS[SQS[0]]; // sala visível
-const roleOf = (r) => (R().seats[r] ? r : "general");
+let V = null, C3, c3P; const R = () => V || ROOMS[roomKey] || ROOMS[SQS[0]]; // sala visível (V: a 3/4)
+const roleOf = (r) => (Object.hasOwn(R().seats, r ?? "") ? r : "general");
 const fmtT = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-PT", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) : "…");
 const fmtNum = (n, d = 0) => Number(n).toLocaleString("pt-PT", { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtDur = (a, b) => {
@@ -192,10 +193,10 @@ const fmtDur = (a, b) => {
   return s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
 };
 
-let state = null, roomKey = null, selected = location.hash.match(/^#(biblioteca|quadro)/) ? null : decodeURIComponent(location.hash.slice(1)) || null, prevWorking = {}, firstPaint = true, picked = null;
-// ?demo=1 (CA-48): o demo.js troca o fetch e o localStorage antes de tudo o resto (módulos, rotas e o 1.º poll esperam por ele)
+let state = null, roomKey = null, selected = location.hash.match(/^#(biblioteca|quadro)/) ? null : decodeURIComponent(location.hash.slice(1)) || null, firstPaint = true, picked = null, selA, runAnt;
+// ?demo=1 e ?demo=fluxo (CA-48): o demo.js troca o fetch e o localStorage antes de tudo o resto
 let demo = null;
-const boot = /[?&]demo=1(&|$)/.test(location.search) ? import("./demo.js").then((m) => (demo = m).instalar()) : Promise.resolve();
+const boot = /[?&]demo=(1|fluxo)(&|$)/.test(location.search) ? import("./demo.js").then((m) => (demo = m).instalar()) : Promise.resolve();
 
 // ---- config do Office (GET api/config): lida antes da 1.ª pintura; sem resposta, omissões e nova tentativa a cada 5 s
 const CFG0 = { marca: "Squad Office", utilizador: { nome: "Utilizador" }, squads: [], projectos: [], colunas: [], biblioteca: [], aviso: null }; // sem listas lançáveis: os módulos tratam a falta
@@ -221,25 +222,27 @@ async function lerCfg() {
   } catch { setTimeout(lerCfg, 5000); }
 }
 
+const cor = (role) => { const r = rl(role); return { h: r.hair, s: SKIN[[...role].reduce((a, c) => a + c.charCodeAt(0), 0) % SKIN.length], e: "#212121", c: r.shirt }; };
+// mode "work": a cabeça (linhas 0–5) num <g class="cab"> que mexe a ler (office.css)
 function person(role, x, y, mode) {
-  const r = rl(role), skin = SKIN[[...role].reduce((a, c) => a + c.charCodeAt(0), 0) % SKIN.length];
-  const col = { h: r.hair, s: skin, e: "#212121", c: r.shirt };
-  let out = `<g class="${mode === "idle" ? "idle" : ""}">`;
-  SPRITE.forEach((row, j) => [...row].forEach((ch, i) => {
-    if (col[ch]) out += `<rect x="${x + i}" y="${y + j}" width="1" height="1" fill="${col[ch]}"/>`;
-  }));
+  const col = cor(role);
+  let out = `<g class="${mode}">`;
+  SPRITE.forEach((row, j) => {
+    if (mode === "work" && j % 6 === 0) out += j ? "</g>" : `<g class="cab">`;
+    [...row].forEach((ch, i) => { if (col[ch]) out += `<rect x="${x + i}" y="${y + j}" width="1" height="1" fill="${col[ch]}"/>`; });
+  });
   return out + "</g>";
 }
 
 // cores da secretária (madeira)
 const DESK = { top: "#a1887f", front: "#6d4c41", leg: "#4e342e" };
 function desk(role, active, used, done, tip, z) {
-  const [x, y] = R().seats[role], r = rl(role);
+  const [x, y] = R().seats[role], r = rl(role), V = !rp && vida, p = V ? V.pose(role) : "sentado", sit = p === "sentado";
   // secretária clicável (toque mostra #who); o rect transparente aumenta a área de toque
   let g = `<g class="seat${active || picked === role ? " on" : ""}" data-role="${role}" tabindex="${rp ? -1 : 0}" role="button" aria-label="${esc(r.name + ", " + r.full)}">`
     + `<title>${esc(`${r.name} — ${r.full}: ${tip}`)}</title><rect x="${x - 19}" y="${y - 11}" width="48" height="60" fill="transparent"/>`;
   // tudo desenhado à escala 1 e ampliado ×2 à volta do centro do sprite
-  g += `<g transform="translate(${x + 5} ${y + 9}) scale(2) translate(${-x - 5} ${-y - 9})">` + person(role, x, y, active ? "work" : "idle");
+  g += `<g transform="translate(${x + 5} ${y + 9}) scale(2) translate(${-x - 5} ${-y - 9})">` + (sit ? person(role, x, y, active ? "work" : "idle") : V ? V.figura(role, x, y) : "");
   // secretária (à frente do corpo)
   const k = DESK;
   g += `<rect x="${x - 7}" y="${y + 8}" width="24" height="3" fill="${k.top}"/>`;
@@ -247,12 +250,10 @@ function desk(role, active, used, done, tip, z) {
   g += `<rect x="${x - 6}" y="${y + 18}" width="2" height="3" fill="${k.leg}"/><rect x="${x + 14}" y="${y + 18}" width="2" height="3" fill="${k.leg}"/>`;
   // monitor à esquerda
   g += `<rect x="${x - 6}" y="${y + 1}" width="7" height="6" fill="#37474f"/>`;
-  g += `<rect x="${x - 5}" y="${y + 2}" width="5" height="4" fill="${active ? "#4fc3f7" : "#263238"}" class="${active ? "glow" : ""}"/>`;
+  g += V ? V.monitor(role, x - 5, y + 2) : rc(x - 5, y + 2, 5, 4, active ? "#4fc3f7" : "#263238");
   g += `<rect x="${x - 3}" y="${y + 7}" width="1" height="1" fill="#37474f"/>`;
-  if (active) {
-    g += `<g class="typeA"><rect x="${x + 1}" y="${y + 8}" width="2" height="1" fill="${SKIN[0]}"/></g>`;
-    g += `<g class="typeB"><rect x="${x + 7}" y="${y + 8}" width="2" height="1" fill="${SKIN[0]}"/></g>`;
-  } else if (used && z) { // «z» parado e só em quem já trabalhou nesta execução e está parado (à espera do terminal não)
+  if (active && sit) g += `<g class="${V ? V.gesto(role) : ""}">${rc(x + 1, y + 8, 2, 1, SKIN[0], "sv-ta") + rc(x + 7, y + 8, 2, 1, SKIN[0], "sv-tb")}</g>`; // mãos (gestoDe)
+  else if (used && z && sit) { // «z» parado e só em quem já trabalhou nesta execução e está parado (à espera do terminal não)
     g += `<text x="${x + 10}" y="${y - 1}" font-size="4" fill="#90a4ae">z</text>`;
   }
   if (done) g += `<rect x="${x + 13}" y="${y + 3}" width="4" height="4" fill="#66bb6a"/><path d="M${x + 13.8} ${y + 5} l1 1 l1.6 -2" stroke="#0d0f15" stroke-width=".7" fill="none"/>`;
@@ -265,7 +266,7 @@ function desk(role, active, used, done, tip, z) {
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 // balão de 2 linhas («Nome (curto)» e o que faz), da largura de uma secretária (não se sobrepõe aos vizinhos)
 function bubble(role, text) {
-  const [x, y] = R().seats[role], w = 60, h = 15, bx = Math.min(Math.max(1, x + 5 - w / 2), 319 - w), by = y - 12 - h;
+  const V = !rp && vida, [x, y] = R().seats[role], w = 60, h = 15, bx = Math.min(Math.max(1, x + 5 - w / 2), 319 - w), by = y - 12 - h - (V ? V.subida(role) : 0); // de pé: sobe
   // nome+papel longo («Zé Bastidores (Backend)») é comprimido para caber, em vez de cortado
   const t = (l, dy, b) => `<text x="${bx + w / 2}" y="${by + dy}" text-anchor="middle" font-size="5"${b ? ` font-weight="bold" fill="#37474f"` : ` fill="#212121"`}${l.length > 18 ? ` textLength="${w - 4}" lengthAdjust="spacingAndGlyphs"` : ""} font-family="ui-monospace,monospace">${esc(l)}</text>`;
   return `<g><rect x="${bx}" y="${by}" width="${w}" height="${h}" fill="#fffde7" stroke="#212121" stroke-width=".8"/>`
@@ -277,7 +278,8 @@ function bubble(role, text) {
 const rc = (x, y, w, h, f, c = "", st = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"${c ? ` class="${c}"` : ""}${st ? ` style="${st}"` : ""}/>`;
 
 function room(task) {
-  let s = `<svg viewBox="0 0 320 ${R().h || 258}" shape-rendering="crispEdges" role="group" aria-label="Escritório pixel art da sala ${esc(R().name)}${task?.gh?.ci === "vermelho" ? " · CI vermelho" : ""}${amb?.sufixo(hA(), TZ, amb.ligado(localStorage)) ?? ""}${rp?.sufixo() ?? ""}">`;
+  const V = !rp && vida;
+  let s = `<svg viewBox="0 0 320 ${R().h || 258}" shape-rendering="crispEdges" role="group" aria-label="${ariaSala(task)}">`;
   // chão e parede
   for (let j = 0; j < 15; j++) for (let i = 0; i < 20; i++)
     s += `<rect x="${i * 16}" y="${32 + j * 16}" width="16" height="16" fill="${(i + j) % 2 ? "#2b2f3a" : "#262a34"}"/>`;
@@ -296,37 +298,53 @@ function room(task) {
   } else {
     const ph = phases(task);
     ph.forEach((p, i) => {
-      const x = 109 + i * 21;
-      s += `<rect x="${x}" y="9" width="18" height="10" fill="${p.state === "done" ? "#c8e6c9" : p.state === "now" ? "#ffe0b2" : "#cfd8dc"}"/>`;
-      s += `<text x="${x + 9}" y="16" text-anchor="middle" font-size="4.5" fill="#263238" font-family="ui-monospace,monospace">${p.name}</text>`;
+      const x = 109 + i * 21, m = i === 4 && task?.gh?.pr === "integrado"; // PR integrado: casa verde escura com ✓ fixo (≠ PR aberto)
+      s += `<rect x="${x}" y="9" width="18" height="10" fill="${m ? "#2e7d32" : { done: "#c8e6c9", now: "#ffe0b2", bad: "#ef9a9a" }[p.state] || "#cfd8dc"}"/>`;
+      s += `<text x="${x + (m ? 7 : 9)}" y="16" text-anchor="middle" font-size="4.5" fill="${m ? "#ffffff" : "#263238"}" font-family="ui-monospace,monospace">${p.name}</text>`;
+      if (m) s += `<path d="M${x + 11.5} 13.5l1.5 1.5l3-3.5" stroke="#ffffff" stroke-width="1" fill="none"/>`;
     });
     s += `<text x="160" y="25" text-anchor="middle" font-size="3.6" fill="#546e7a" font-family="ui-monospace,monospace">${esc(task ? task.project + " · " + task.mode : "sem trabalho")}</text>`;
   }
   // porta + receção
   s += `<rect x="6" y="206" width="26" height="40" fill="#5d4037"/><rect x="27" y="226" width="3" height="3" fill="#ffd54f"/>`;
+  s += vida?.copa() ?? ""; // copa: mobília (também no Replay) e quem lá está
+  const { ds, bal, presos } = lugaresDe(task);
+  for (const d of ds) s += desk(...d);
+  if (V) s += V.veu(R().h || 258); // sala apagada: véu por cima das secretárias e por baixo dos balões
+
+  if (task) {
+    for (const [r, x] of bal) s += bubble(r, x);
+    for (const r of presos) s += stuckTag(r);
+    if (task.gh?.ci === "vermelho") s += ciLight();
+  }
+  s += "</svg>";
+  return s;
+}
+const ariaSala = (task, V = !rp && vida) => `Escritório pixel art da sala ${esc(R().name)}${task?.gh?.ci === "vermelho" ? " · CI vermelho" : ""}${V ? V.rotuloSala() : ""}${amb?.sufixo(
+hA(), TZ, amb.ligado(localStorage)) ?? ""}${rp?.sufixo() ?? ""}`;
+// também para o sala_cima.js
+function lugaresDe(task) {
   const working = new Set(task ? task.working.map(roleOf) : []); // tipos desconhecidos (Explore…) acendem o Biscate
   const used = new Set(task ? task.agents.map((a) => roleOf(a.role)) : []);
-  const done = new Set(task ? task.agents.filter((a) => a.finished).map((a) => roleOf(a.role)) : []);
-  const busy = task && task.running, L = task ? leadOf(task) : R();
+  const done = new Set(task ? task.agents.filter((a) => a.finished || !task.running).map((a) => roleOf(a.role)) : []);
+  const busy = task && task.running, L = task ? leadOf(task) : R(), ds = [], bal = [], presos = new Set();
   if (busy || (task && R().optional.includes(L.lead))) used.add(L.lead); // o gestor fica na sala depois da sua execução
   for (const role of Object.keys(R().seats)) {
     if (R().optional.includes(role) && !used.has(role)) continue;
-    s += desk(role, working.has(role), used.has(role), done.has(role) && !working.has(role), doing(task, role), lat?.parado(task, role, Date.now()) ?? 1);
+    ds.push([role, working.has(role), used.has(role), done.has(role) && !working.has(role), doing(task, role), lat?.parado(task, role, Date.now()) ?? 1]);
   }
   if (task) {
-    for (const a of task.agents.filter((a) => a.active)) s += bubble(roleOf(a.role), a.act ? actText(a.act) : a.desc);
-    if (working.has(L.lead)) s += bubble(L.lead, task.lead?.act ? actText(task.lead.act) : L.coord);
-    if (!busy) s += bubble(L.lead, endText(task));
+    for (const a of task.agents.filter((a) => a.active)) bal.push([roleOf(a.role), a.act ? actText(a.act) : a.desc, a.act?.kind]);
+    if (working.has(L.lead)) bal.push([L.lead, task.lead?.act ? actText(task.lead.act) : L.coord, task.lead?.act?.kind]);
+    if (!busy) bal.push([L.lead, endText(task)]);
     const stuck = new Set(task.agents.filter((a) => a.stuck).map((a) => roleOf(a.role)));
     if (task.lead?.stuck) stuck.add(L.lead);
-    for (const r of stuck) if (R().seats[r] && (!R().optional.includes(r) || used.has(r))) s += stuckTag(r);
-    if (task.gh?.ci === "vermelho") s += ciLight();
+    for (const r of stuck) if (R().seats[r] && (!R().optional.includes(r) || used.has(r))) presos.add(r);
   }
-  s += `<g id="fly"></g></svg>`;
-  return s;
+  return { ds, bal, presos };
 }
 
-const endText = (t) => (t.status === "morreu" ? "a tarefa morreu" : ROOMS[sq(t)].fases && t.status === "concluída" ? `PR pronto para ${cfg.utilizador?.nome || "ti"}` : "terminou: " + rot(t.status));
+const endText = (t) => (t.status === "a preparar" ? "a preparar…" : t.status === "morreu" ? "a tarefa morreu" : ROOMS[sq(t)].fases && t.status === "concluída" ? `PR pronto para ${cfg.utilizador?.nome || "ti"}` : "terminou: " + rot(t.status));
 
 // rótulos da actividade ao vivo: act.js (carregado antes deste script)
 const actText = (a) => globalThis.ACTIVIDADE?.actText(a) ?? "";
@@ -345,7 +363,7 @@ const stuckTag = (role) => { const [x, y] = R().seats[role];
   return `<g pointer-events="none">${rc(x + 11, y - 10, 22, 8, "#ffb74d")}<text x="${x + 22}" y="${y - 4}" text-anchor="middle" font-size="5" font-weight="bold" fill="#212121" font-family="ui-monospace,monospace">preso?</text></g>`; };
 // luz rotativa por cima da porta enquanto o CI da tarefa visível estiver vermelho (sem feixe com reduced-motion, ver CSS)
 const ciLight = () => `<g pointer-events="none">${rc(0, 0, 320, R().h || 258, "#ef5350", "", "opacity:.07")}<g class="beam"><path d="M19 198 L250 150 L250 246 Z" fill="#ff1744" opacity=".22"/></g>`
-  + rc(11, 202, 16, 4, "#37474f") + rc(13, 195, 12, 7, "#ef5350", "glow") + rc(15, 196, 3, 2, "#ffcdd2")
+  + rc(11, 202, 16, 4, "#37474f") + rc(13, 195, 12, 7, "#ef5350") + rc(15, 196, 3, 2, "#ffcdd2")
   + rc(29, 193, 44, 9, "#0d0f15") + `<text x="51" y="200" text-anchor="middle" font-size="6" font-weight="bold" fill="#ff8a80" font-family="ui-monospace,monospace">CI vermelho</text></g>`;
 // o que um papel está a fazer (tooltip e caixa #who)
 function doing(t, role) {
@@ -362,8 +380,8 @@ function phases(task) {
     { name: "SPEC", state: task?.phases.SPEC ? "done" : "" },
     { name: "PLAN", state: task?.phases.PLAN ? "done" : "" },
     { name: "CODE", state: "" },
-    { name: "QA", state: task?.phases.QA ? "done" : "" },
-    { name: "PR", state: task?.pr ? "done" : "" },
+    { name: "QA", state: task?.gh?.ci === "vermelho" ? "bad" : task?.phases.QA ? "done" : "" },
+    { name: "PR", state: task?.pr || task?.gh?.pr ? "done" : "" },
   ];
   if (!task) return out;
   const roles = task.agents.map((a) => roleOf(a.role));
@@ -371,7 +389,7 @@ function phases(task) {
   if (task.mode === "task" && task.pr) out.forEach((p) => (p.state = "done"));
   if (task.running) {
     const i = out.findIndex((p) => p.state !== "done");
-    if (i >= 0) out[i].state = "now";
+    if (i >= 0 && !out[i].state) out[i].state = "now";
   }
   return out;
 }
@@ -393,39 +411,6 @@ function progHtml(p) {
   return `<div class="prog">${p.fases ? `<div class="steps">${p.fases.map((f) => `<span class="${{ feito: "done", agora: "now" }[f.estado] || ""}">${esc(f.nome)}</span>`).join("")}</div>` : ""}`
     + (typeof w === "number" ? `<div class="prog-m${p.atrasada ? " late" : ""}"><i style="width:${w}%"></i></div>` : "")
     + `<div class="prog-t">${esc(progTexto(p, est))}</div></div>`;
-}
-
-function fly(from, to) {
-  const g = document.getElementById("fly");
-  const seats = R().seats;
-  if (!g || !seats[from] || !seats[to] || rp || matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.anim === "off") return;
-  const [x1, y1] = seats[from].map((v, i) => v + (i ? 4 : 2)), [x2, y2] = seats[to].map((v, i) => v + (i ? 4 : 2));
-  const el = document.createElementNS("http://www.w3.org/2000/svg", "g");
-  el.innerHTML = `<rect x="0" y="2" width="12" height="9" fill="#ffca28"/><rect x="0" y="0" width="5" height="2" fill="#ffb300"/><rect x="2" y="5" width="8" height="2" fill="#fff8e1"/>`;
-  el.style.transition = "transform 1.4s steps(14)";
-  el.style.transform = `translate(${x1 + 2}px, ${y1 + 2}px)`;
-  g.appendChild(el);
-  requestAnimationFrame(() => requestAnimationFrame(() => (el.style.transform = `translate(${x2 + 2}px, ${y2 + 2}px)`)));
-  setTimeout(() => el.remove(), 1700);
-}
-
-// confetti curto quando há PR novo (nada com reduced-motion)
-function confetti() {
-  const g = document.getElementById("fly");
-  if (!g || rp || matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.anim === "off") return;
-  for (let i = 0; i < 40; i++) {
-    const el = document.createElementNS("http://www.w3.org/2000/svg", "rect"), x = 10 + Math.random() * 300, y = -6 - Math.random() * 30;
-    el.setAttribute("width", 3); el.setAttribute("height", 2);
-    el.setAttribute("fill", ["#ff7043", "#ffd54f", "#ec407a", "#66bb6a", "#64b5f6", "#ab47bc"][i % 6]);
-    el.style.transition = "transform 1.5s steps(12), opacity 1.5s steps(12)";
-    el.style.transform = `translate(${x}px, ${y}px)`;
-    g.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      el.style.transform = `translate(${x + (Math.random() - .5) * 60}px, ${y + 120 + Math.random() * 130}px)`;
-      el.style.opacity = 0;
-    }));
-    setTimeout(() => el.remove(), 1600);
-  }
 }
 
 function statusClass(t) {
@@ -512,7 +497,7 @@ function infoHtml(t) {
     <div class="sub">início ${fmtT(t.started)} · ${t.running ? "há " + fmtDur(t.started) : "duração " + fmtDur(t.started, t.finished)}
       ${t.auto_resumes ? " · retomas auto: " + t.auto_resumes : ""}</div>
     <div class="sub mono">${costLine(t)}</div>
-    ${t.running ? nowLine(t.lead) : ""}${gh}
+    ${t.running ? nowLine(t.lead) + (vida?.entreguesH(t, roleOf, leadOf(t).lead) ?? "") : ""}${gh}
     ${pr ? `<div class="sub">PR: ${PR_RE.test(pr[1]) ? `<a href="${esc(pr[1])}" target="_blank" rel="noopener noreferrer">${esc(pr[1].replace(/^https:\/\/github.com\//, ""))}</a>` : esc(pr[1])} ${esc(pr[2])}</div>` : ""}
     ${progHtml(t.progress) || (ROOMS[sq(t)].fases ? `<div class="steps">${phases(t).map((p) => `<span class="${p.state}">${p.name}</span>`).join("")}</div>` : "")}
     ${t.issues.length ? `<div class="issues">${esc(t.issues.join("\n"))}</div>` : ""}
@@ -547,7 +532,7 @@ function renderAjuda() {
     + `<a href="#quadro/novo">Criar o primeiro cartão</a> <a href="?demo=1">Ver uma demonstração</a>`);
 }
 
-// ---- v2: entrega e leitor do transcript (só por clique; nunca no polling). O #info é reescrito a cada 8 s: a entrega fica em cache
+// ---- v2: entrega e leitor do transcript (só por clique; nunca no polling): a entrega fica em cache
 const delivs = {}, dkey = (t) => sq(t) + "/" + t.id;
 function delivHtml(t) {
   const c = delivs[dkey(t)], open = !!c?.open;
@@ -684,6 +669,7 @@ function selectTask(id) {
 
 function paint(animate) {
   if (!state) return;
+  vidaP ||= import("./sala_vida.js").then((m) => { m.iniciar({ raiz: $("#office"), cor, nome: (r) => esc(rl(r).name), salas: () => SQS, repintar: () => paint(false), abrir: (p) => verApr(p.fonte, p.ficheiro) }); vida = m; paint(false); }, () => {});
   const vivo = state;
   if (rp) state = rp.estado(); // replay: o desenho, as salas e a faixa são do quadro do instante
   if (!roomKey) { // 1.ª pintura: sala da execução pedida (#id), senão a que tem trabalho a correr (empate: a 1.ª sala)
@@ -691,12 +677,20 @@ function paint(animate) {
     roomKey = h ? sq(h) : run.some((t) => sq(t) === SQS[0]) ? SQS[0] : run.length ? sq(run[0]) : state.tasks[0] ? sq(state.tasks[0]) : SQS[0];
   }
   const list = state.tasks.filter((t) => sq(t) === roomKey && shown(t));
-  if (!selected || !list.some((t) => t.id === selected)) selected = list[0]?.id ?? null;
+  // selecção automática (não escolhida pelo utilizador): uma tarefa que passou a correr na sala passa a ser a visível
+  const nova = !rp && selected === selA && runAnt && !list.find((t) => t.id === selected)?.running && list.find((t) => t.running && !runAnt.has(t.id));
+  if (nova) selected = selA = nova.id;
+  if (!rp) runAnt = new Set(state.tasks.filter((t) => t.running).map((t) => t.id));
+  if (!selected || !list.some((t) => t.id === selected)) { selected = list[0]?.id ?? null; if (!rp) selA = selected; }
   const t = list.find((x) => x.id === selected);
+  V = null; if (R().vista != "frente") C3 ? (V = C3.sala(R(), t)) : c3P ||= import("./sala_cima.js").then((m) => paint(false, (C3 = m).iniciar({ ROLES, rl, cor, rot, paint })), () => (c3P = null));
+  if (V || R().vista == "frente") picked &&= roleOf(picked);
   const f = document.activeElement?.closest?.(".seat")?.dataset.role; // o repaint não pode roubar o foco
   renderRooms();
   renderTabs(list);
-  setHtml($("#office"), room(t)); // a 600× os nós e o foco mantêm-se
+  rp ? vida?.parar() : vida?.render(t, roomKey, R(), vivo.aprovacoes, animate);
+  V ? C3.pintar($("#sala"), { rp: !!rp, sala: V, t, id: roomKey, roleOf, sv: !rp && vida, picked, aria: ariaSala(t), fases: phases(t), st: t && statusClass(t), hora: fmtT(hA()), ...lugaresDe(t) })
+    : setHtml($("#sala"), room(t)); // a 600× os nós e o foco mantêm-se
   amb?.aplicar($("#office"), hA(), TZ);
   if (f) $("#office").querySelector(`.seat[data-role="${f}"]`)?.focus();
   state = vivo;
@@ -708,12 +702,6 @@ function paint(animate) {
   renderInfo(ti);
   renderAjuda();
   musicRoom();
-  if (!t || !animate || rp) return;
-  const before = new Set((prevWorking[t.id] || []).map(roleOf)), now = new Set(t.working.map(roleOf));
-  let delay = 0;
-  const lead = leadOf(t).lead;
-  for (const r of now) if (!before.has(r) && r !== lead) { setTimeout(() => fly(lead, r), delay); delay += 500; }
-  for (const r of before) if (!now.has(r) && r !== lead) { setTimeout(() => fly(r, lead), delay); delay += 500; }
 }
 
 // tocar/Enter numa personagem abre a caixa #who (delegação: sobrevive ao repaint)
@@ -729,8 +717,7 @@ $("#office").addEventListener("click", pick);
 $("#office").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
 
 // ---- aprovações: secção no fim; o Office só escreve na fila (POST api/decisao), nunca aplica
-// O poll repinta a cada 8 s: o estado de UI vive em aprUi (por fonte/ficheiro) e as notas NÃO entram no HTML comparado,
-// por isso um pedido só é reconstruído quando os dados ou a UI mudam; notas, foco e cursor são repostos depois.
+// O poll repinta a cada 8 s: o estado de UI vive em aprUi (por fonte/ficheiro); notas, foco e cursor são repostos depois.
 // pedidos abertos em localStorage["aprAbertos"] (JSON de chaves): grava-se só ao abrir/fechar, nunca no poll
 const aLerAbertos = (raw) => { try { const a = JSON.parse(raw); return new Set(Array.isArray(a) && a.every((x) => typeof x === "string") ? a : []); } catch { return new Set(); } };
 let aAbertos = new Set();
@@ -928,12 +915,9 @@ async function tick() {
     stateEm = Date.now();
     paint(!firstPaint);
     cvB?.then((m) => m?.pintar(state.conversa));
-    // lembra quem estava a trabalhar para animar as passagens seguintes
-    prevWorking = Object.fromEntries(state.tasks.map((t) => [t.id, t.working]));
     if (prev) for (const t of state.tasks) {
       const old = prev.tasks.find((x) => x.id === t.id);
       if (old?.running && !t.running) notifyDone(t);
-      if (newPr(old, t)) confetti();
     }
     alertsTick();
     if (prev && S) for (const [s, k] of S.sonsDoPoll(prev, next, jg())) tocar(s, k);
@@ -946,8 +930,6 @@ async function tick() {
     if (topo) topo.ligacao(false); else $("#live span").textContent = "sem ligação";
   }
 }
-// ---- PR aberto/integrado novo → confetti; o aviso informativo vem do avisos.js (nunca na 1.ª carga: só corre com prev)
-const newPr = (o, t) => (t.gh?.pr === "aberto" || t.gh?.pr === "integrado") && (o?.gh?.pr !== t.gh.pr || o?.gh?.pr_url !== t.gh.pr_url);
 // ---- v2: alertas (tarefas mortas): «(N) » no título e uma notificação por chave nova (nada na 1.ª carga)
 let alertKeys = null;
 function alertsTick() {
@@ -1015,8 +997,7 @@ paintBell();
 // ---- tema: aplicado pelo script do <head> (temaAplicar); o selector vive no ⚙ e grava aqui
 const tema = { valor: () => temaEscolha, aplicar: (v) => { temaAplicar(v); try { localStorage.setItem("tema", temaEscolha); } catch {} } };
 
-// ---- biblioteca: biblioteca.js só carrega ao abrir (como o music.js); um hash «#biblioteca…» é dela, nunca de uma tarefa.
-// O polling continua (Aprovações, alertas) mas nunca toca em #bib.
+// ---- biblioteca: biblioteca.js só carrega ao abrir; um hash «#biblioteca…» é dela, nunca de uma tarefa. O poll nunca toca em #bib.
 function isBib() { return location.hash.startsWith("#biblioteca"); }
 let bibP = null;
 // abre a secção e o pedido nas Aprovações (visível por baixo da Biblioteca; o Quadro fecha-se antes) e leva lá o foco
@@ -1045,7 +1026,7 @@ async function bibRoute() {
 $("#bib-b").onclick = () => (isBib() ? bibFechar() : (location.hash = "biblioteca"));
 addEventListener("hashchange", () => { if (isBib() || document.body.dataset.view === "biblioteca") bibRoute(); });
 
-// ---- quadro: quadro.js/.css só carregam ao abrir «#quadro» (como a Biblioteca); flag própria qOn para não pisar o data-view dela
+// ---- quadro: quadro.js/.css só carregam ao abrir «#quadro»; flag própria qOn para não pisar o data-view da Biblioteca
 const isQuadro = () => location.hash.startsWith("#quadro");
 let qP = null, qOn = false;
 const quadroApi = () => ({ root: $("#quadro"), md, esc, cfg, fechar: qFechar, barra: progHtml, espera: () => state?.espera?.n ?? null,
@@ -1084,7 +1065,8 @@ $("#def-b").onclick = async () => {
 };
 
 // ---- v3: módulos do arranque por import() (sem eles o escritório desenha-se na mesma); a pedido só ao clicar
-let fab = null, lat = null, topo = null, amb = null, rp = null;
+let fab = null, lat = null, topo = null, amb = null, rp = null, vida = null, vidaP = null;
+
 const ctx = () => ({ ROOMS, SQS, SQC, TZ }), quem = (e) => (ROLES[e.role] || e.role === ROOMS[e.squad]?.lead ? label(e.role, ROOMS[e.squad]) : e.role || "?");
 const sair = () => { if (isBib()) bibFechar(); if (isQuadro()) qFechar(); }, verApr = (f, fi) => { sair(); verAprovacao(f, fi); };
 boot.then(() => {
@@ -1094,7 +1076,7 @@ import("./topo.js").then((m) => { m.iniciar({ esc, getState: () => state, sq, ab
 // separadores do #info, «Agentes», «Seguir», «4/7» e entregas por ler (lateral.js); a Fábrica (fabrica.js)
 import("./lateral.js").then((m) => { m.iniciar({ esc, ROOMS: () => ROOMS, cfg: () => cfg, rl, label, sq, roleOf, leadOf, nowOf, agoraH, fmtT, fmtDur,
   demo: () => !!demo, replay: () => !!rp, getState: () => state, sala: () => roomKey, tarefa: () => selected, picked: () => picked, abrirTarefa: qTarefa,
-  repintar: () => paint(false), seguir: (s, id, r) => { sair(); roomKey = s; selected = id; picked = ROOMS[s]?.seats[r] ? r : "general"; paint(false); } }); lat = m; paint(false); }, () => {});
+  repintar: () => paint(false), seguir: (s, id, r) => { sair(); roomKey = s; selected = id; picked = r; paint(false); } }); lat = m; paint(false); }, () => {});
 import("./ambiente.js").then((m) => { amb = m; paint(false); }, () => {});
 import("./som.js").then((m) => { S = m; T = m.criarSom({ ctx: () => actx, agora: Date.now, visivel: () => !document.hidden, prefs: () => m.lerPrefs(lsS()), vibrar: (p) => navigator.vibrate?.(p) }); }, () => {});
 import("./fabrica.js").then((m) => { m.iniciar({ esc, fmtT, fmtNum, fmtUsd, fmtDT, ctx, quem, getState: () => state, sala: () => roomKey || SQS[0],
@@ -1105,7 +1087,7 @@ import("./fabrica.js").then((m) => { m.iniciar({ esc, fmtT, fmtNum, fmtUsd, fmtD
 let S = null, T = null; const lsS = () => { try { return localStorage; } catch {} }, somOn = () => S?.lerPrefs(lsS()).on, tocar = (e, k) => T?.(e, k), jg = () => musicOn && !!eng;
 ["click", "touchend", "keydown"].forEach((n) => addEventListener(n, () => unlock(musicOn || somOn())?.catch(() => {}), true));
 
-// ---- música de fundo (music.js só carrega ao ligar; prefs lidas aqui, regra do readPrefs; o AudioContext nasce no gesto: iOS; controlos no ⚙)
+// ---- música de fundo (music.js só carrega ao ligar; o AudioContext nasce no gesto: iOS; controlos no ⚙)
 const pref = (() => { try { const v = localStorage.getItem("musicVol"); return [localStorage.getItem("music") === "1", /^\d{1,3}$/.test(v) && v <= 100 ? +v : 30]; } catch { return [false, 30]; } })();
 let musicOn = pref[0], vol = pref[1], M = null, eng = null, actx = null, jt = null, loadP = null;
 const loadMusic = () => (loadP ||= import("./music.js").then((m) => { M = m; jt = m.createJingleTracker(); return m; },
@@ -1119,7 +1101,7 @@ function syncMusic() { // depois do load
 }
 function musicRoom() { if (eng && state && musicOn) { eng.setRoom(roomKey); eng.setLayers(M.layersFor(state, roomKey, SQS)); } }
 const musicPrefs = () => loadMusic().then((m) => { m?.writePrefs(localStorage, { on: musicOn, vol }); return m; });
-// para o ⚙: alternar() corre no clique (unlock síncrono, dentro do gesto); com a música desligada o volume não carrega o music.js
+// para o ⚙: alternar() corre no clique (unlock síncrono, dentro do gesto)
 const musica = { on: () => musicOn, volume: () => vol, alternar: () => { musicOn = !musicOn; unlock(); return musicPrefs().then(syncMusic); },
   setVolume: (v) => { vol = v; eng?.setVolume(v); if (musicOn) musicPrefs(); } };
 if (musicOn) { // pref ligada: o som só sai no 1.º gesto (regra de autoplay)

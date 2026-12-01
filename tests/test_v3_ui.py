@@ -99,11 +99,15 @@ class GrelhaTest(unittest.TestCase):
 class MovimentoTest(unittest.TestCase):
     def test_ca5_reduced_motion_e_z_parado(self):
         self.assertIn("@media (prefers-reduced-motion: reduce) { svg *, .dot.run { animation: none !important; } }", OCSS)
-        self.assertIn("@media (prefers-reduced-motion: reduce) { #fly * { transition: none !important; }", OCSS)
+        self.assertIn("@media (prefers-reduced-motion: reduce) { #sala-vida * { transition: none !important; }", OCSS)
         self.assertNotIn(".zz", OCSS)
         self.assertNotIn('class="zz"', SRC)
-        i = SRC.index("function confetti()")
-        self.assertIn('matchMedia("(prefers-reduced-motion: reduce)").matches', SRC[i:SRC.index("\n}\n", i)])
+        # o confete (e o resto da sala com vida) está no sala_vida.js: com reduced-motion só poses finais, sem efeitos
+        vida = (STATIC / "sala_vida.js").read_text(encoding="utf-8")
+        i = vida.index("export function render(")
+        self.assertIn('parado: parado({ reduz: matchMedia("(prefers-reduced-motion: reduce)").matches', vida[i:vida.index("\n}\n", i)])
+        self.assertIn("confete:", vida)
+        self.assertNotIn("function confetti()", SRC)
 
 
 class CabecalhoTest(unittest.TestCase):

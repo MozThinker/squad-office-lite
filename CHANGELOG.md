@@ -1,5 +1,73 @@
 # Changelog
 
+## Lite 0.7.0 (2026-12-01)
+
+A sala ganha vida (ADR-026 e ADR-027, fases 1–6 do parecer de 28/11), a vista 3/4 (ADR-028) e o modo demonstração
+`fluxo`. `versao: 1` do `office.yaml` mantém-se, com uma chave opcional nova (`squads[].vista`); os contratos v1 (fila de decisões, `cartoes.json`, pedidos de lançamento, push) não
+mudam. O `/api/state` só ganha um campo aditivo: `squad` em cada item de `aprovacoes`.
+
+- **Sala em 3/4 com a planta A+ do Squad Office (ADR-028):** por omissão a sala é desenhada vista de cima, com a pose de
+  costas, o andar até 15 s e a paleta de 32 cores do Office. A Dev fica em 2 ilhas 2×2 cheias e uma bancada com o lead
+  no topo (o Faz-Tudo e o Biscate só quando chamados, +64 u); qualquer outra squad (modelos, conversa, leads de
+  Marketing/R&D/Support) numa sala genérica só com as secretárias do lead e de quem foi chamado, de 1 a 20 lugares
+  (alturas 350/414/538/602 u; depois partilham), com cantos de reunião e arquivo pelo espaço livre. Sem secretárias
+  vagas. Placas com «…» e desempate; o texto do balão no `<title>`, `aria-label`, `#who` e painel «Agora»; palmas a
+  1 troca/s. Medido com o `medir()` do parecer: corredor ≥ 1,2 figura, entrada da copa 1,9, chão livre ≥ 57 %; nós do
+  SVG da Dev 926 → 522. Módulos a pedido (`sala_cima.js`, `sala_cenario.js`, `sala_planta.js`, `sala_arte.js`:
+  ≈ 25 KB com gzip, um só `Promise.all`); `sala_lugares.js` sai.
+- **`squads[].vista`** (`cima`, omissão, ou `frente`): `frente` volta ao desenho de frente, igual byte a byte ao 0.6
+  (teste com fixtures). `versao: 1` mantém-se.
+
+- **Gestos por ferramenta:** na sala só está quem a tarefa chamou e ainda não acabou (os outros: cadeira vazia e
+  monitor desligado). O monitor mostra um ícone fixo 5×4 do que cada um faz (ler, editar, terminal, testes, web,
+  delegar, pensar), com cores próprias para testes, terminal e ler/web; nada pisca (sem opacidade a alternar).
+- **Quem trabalha volta a escrever** (adenda ao ADR-026, porta do Office #78): as mãos alternam 1 px com `transform`
+  e `steps(1)`: 4 trocas/s a editar ou no terminal, 2/s a correr testes e no resto; a ler só a cabeça mexe. Paradas
+  na pose de escrever com «reduzir movimento», «Animações» desligado e o separador escondido; na copa ninguém escreve.
+- **«Precisa de ti» na sala:** com uma aprovação em aberto da squad, o gestor levanta-se de mão no ar com um «!» âmbar
+  (5 pulsos lentos, depois fixo) e um contorno âmbar fixo à volta da secretária, por cima do CI vermelho, também
+  com a sala apagada; tocar nele (ou Tab + Enter) abre a aprovação mais antiga.
+  O pedido diz a squad com a chave opcional `squad:` no frontmatter; sem ela (ou com uma squad desconhecida) conta
+  na 1.ª sala. É o único âmbar a pulsar na sala.
+- **Festa e alarme:** PR aberto = confete só sobre a secretária de quem o abriu e palmas do gestor; PR integrado =
+  faixa curta sobre o quadro e, depois dela, a casa PR verde escura com ✓; CI vermelho = o feixe dá 2 voltas em 3 s e
+  desaparece, a casa QA fica vermelha e o Testes levanta-se.
+  Tudo ≤ 3 s e sem sons novos; o voo do documento (`fly`) sai.
+- **Entradas e saídas:** quem é chamado entra pela porta e anda até à secretária; quem acaba volta à porta e sai; no
+  máximo 2 a andar (os outros aparecem já sentados ou saem logo). Camada própria `#sala-vida` por cima do SVG, que o
+  repaint a cada 8 s não refaz.
+- **Ciclo da sala:** sem tarefa a correr, sala apagada (véu, monitores e candeeiros desligados, ✓ em quem trabalhou);
+  «a preparar» acende-a com a entrada do gestor; no fim o último sai e apaga. Apagada ≠ noite (a noite é só a janela
+  e a hora). O `aria-label` da sala diz «sala apagada» e «precisa de ti: N aprovação(ões)».
+- **Copa para quem já entregou (ADR-027):** quem acaba a sua parte com a tarefa a correr anda até à copa (sofá de 4
+  lugares, máquina de café e tapete, na faixa de baixo entre a porta e o Ajudante) em vez de sair; os lugares vão pela
+  hora de fim (empate pela ordem das secretárias) e, com a copa cheia, os outros saem pela porta. O gestor nunca vai.
+  O ✓ e o nome ficam na secretária vazia; no fim da tarefa saem todos (também da copa) e a luz apaga; no histórico e
+  com «reduzir movimento» só a pose final (a copa está vazia em qualquer tarefa parada). O `aria-label` diz «na copa:
+  …». Sem chaves novas no `office.yaml` nem mudança dos contratos v1 ou do `/api/state`; arte em grelhas nossas no
+  `sala_vida.js` (+≈ 4 KB, +≈ 1,5 KB com gzip).
+- **Reduzir movimento:** com `prefers-reduced-motion`, «Animações» desligado no ⚙ ou o separador escondido, nada se
+  mexe e a pose final aparece logo. Só mudanças entre duas sondagens animam (carregar, mudar de sala ou ver o
+  histórico mostra logo a pose final). Código em `static/sala_vida.js` (≈ 18 KB, ≈ 7 KB com gzip, a pedido); o
+  `index.html` fica mais pequeno (≈ −2 KB). `/?demo=1` ganha uma aprovação de exemplo; o `/?demo=fluxo` mostra as
+  fases novas com os eventos que já simulava.
+
+- **Sala vazia durante comandos longos (correcção):** quem espera pelo resultado de uma ferramenta (um Bash longo:
+  gravação, testes, build) conta como «a trabalhar» mesmo sem escrever no transcript há mais de 3 min, se o processo
+  estiver vivo (heartbeat fresco do lançador; nas squads por meta, a regra do «vivo» que já existia), e fica sentado
+  com o ícone dessa ferramenta. Vale para o lead e para os subagentes; delegar não conta (quem trabalha é o
+  subagente). Deixa de contar no limite do «preso?» (25 min num Bash em 1.º plano, 10 min nas outras) e logo com o
+  heartbeat parado ou ausente. Só se lê o que já se lia (o fim do transcript); do comando nada sai.
+
+- **`/?demo=fluxo`:** uma tarefa inventada, «Agenda para uma barbearia», da ideia ao PR em ciclo de 90 s, com a squad
+  inteira e as fases reais da fábrica: o brief em «A fazer», «a preparar», o líder lê e delega, SPEC (product-owner),
+  PLAN (architect), backend e frontend em paralelo, QA (test-engineer; o code-reviewer encontra um problema, o
+  backend corrige, testes verdes), PR aberto e CI verde, uma aprovação que chega e é aprovada sozinha, o cartão em
+  «Feito» com o custo, e de novo. O Quadro abre só para ler e as Aprovações ficam à vista (os botões continuam
+  bloqueados). Avisos no canto: no máximo um de cada vez (a aprovação primeiro), sai sozinho aos 4 s, nenhum no Quadro
+  e todos limpos no recomeço. `&vel=` (0,25–8) acelera para gravar e `&t=` começa a meio do ciclo. Código em `static/fluxo.js`,
+  carregado pelo `demo.js` só com `demo=fluxo`; nada chega ao servidor além do `GET /api/config`.
+
 ## Lite 0.6.2 (2026-11-28)
 
 Arrumação do runner (ADR-025). `versao: 1` do `office.yaml` mantém-se (nenhuma chave nova) e os contratos v1 (fila de

@@ -58,17 +58,17 @@ There are two ways to install the Lite:
    [Claude credentials](#claude-credentials)).
    Install `gh` following the [official instructions for Ubuntu](https://github.com/cli/cli/blob/trunk/docs/install_linux.md);
    for `gh auth login`, preferably use a [token limited to the Office repositories](#github-token).
-3. **Download and install the Office.** The URL is pinned to the version (`v0.6.2`), so you always read the same
+3. **Download and install the Office.** The URL is pinned to the version (`v0.7.0`), so you always read the same
    script that the book and this README describe.
    **Careful way** (recommended: you read the script before running it):
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.6.2/get.sh
+   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh
    less get.sh
-   bash get.sh --versao 0.6.2
+   bash get.sh --versao 0.7.0
    ```
    **One command:**
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.6.2/get.sh | bash -s -- --versao 0.6.2
+   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh | bash -s -- --versao 0.7.0
    ```
    > This command downloads a script from the internet and runs it on your server, as your user. Only do it with
    > URLs you trust, and preferably read it first. `get.sh` checks the package's sha256: that catches a corrupted
@@ -81,14 +81,14 @@ There are two ways to install the Lite:
    that is what the careful way is for. Options (after `bash -s --` in the one-line command, or after `bash get.sh`):
    - `--sem-perguntas` (no questions): the answers come from the environment (see the header of `install.sh`;
      `OFFICE_GIT_NOME` and `OFFICE_GIT_EMAIL` for the git identity; without them, and with no identity in git, it only
-     warns). E.g.: `curl -fsSL …/get.sh | bash -s -- --versao 0.6.2 --sem-perguntas`;
-   - `--versao X.Y.Z`: installs that version instead of the latest (`… | bash -s -- --versao 0.6.2`);
+     warns). E.g.: `curl -fsSL …/get.sh | bash -s -- --versao 0.7.0 --sem-perguntas`;
+   - `--versao X.Y.Z`: installs that version instead of the latest (`… | bash -s -- --versao 0.7.0`);
    - any other options are passed on to `install.sh` (e.g. `--proxy traefik --rede <rede>`).
 
    **Optional origin check.** The sha256 only confirms that the package is not corrupted. To confirm that it was
    built by the public repository (GitHub attestation; needs `gh` logged in), download the package manually and run:
    ```bash
-   gh attestation verify squad-office-lite-0.6.2.tar.gz --repo MozThinker/squad-office-lite
+   gh attestation verify squad-office-lite-0.7.0.tar.gz --repo MozThinker/squad-office-lite
    ```
    Only versions published with an attestation pass. A failure here is a reason not to install and to report it (see
    [`SECURITY.en.md`](SECURITY.en.md)).
@@ -129,7 +129,7 @@ needs no restart. If you changed the `raizes`, run `./install.sh` again (it does
 
 The same `get.sh`, without `--versao` (it installs the latest published version; read the warning in “Installation”):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.6.2/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh | bash
 ```
 The installed version moves to `~/squad-office-lite.anterior-<data>` and the new one goes to `~/squad-office-lite`.
 `~/office-lite` (config, `.env`, credentials and data) is not touched by `get.sh`; `install.sh` only asks again for
@@ -452,17 +452,17 @@ your PC. You don't install `claude`, `gh`, `git` or Python: they come in the run
    ```bash
    mkdir -p ~/office && cd ~/office
    ```
-3. **Download the `compose.yaml`** for version 0.6.2. The Office and runner images are pinned by digest: what runs is
+3. **Download the `compose.yaml`** for version 0.7.0. The Office and runner images are pinned by digest: what runs is
    always what was published with this version.
    In PowerShell (it's `curl.exe`, not `curl`):
    ```powershell
-   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/compose.yaml
+   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/compose.yaml
    ```
    In the Terminal:
    ```bash
-   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/compose.yaml
+   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/compose.yaml
    ```
-   You can also download it with the browser, from the `v0.6.2` release page, and save it in this folder as
+   You can also download it with the browser, from the `v0.7.0` release page, and save it in this folder as
    `compose.yaml`. To change the port or the projects folder, see
    [Changing the port, the address or the projects folder](#changing-the-port-the-address-or-the-projects-folder) (optional).
    **On Linux**, create the `.env` with your user and group now, before step 4, so that the project files belong to
@@ -542,7 +542,7 @@ Without a `.env` the defaults apply. To change them, download the release's `env
 `compose.yaml` folder, remove the `#` from the lines you want to change and run `docker compose up -d` (on Linux you
 already have a `.env` from step 3: don't replace it, add the lines to it):
 ```powershell
-curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/env.example
+curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/env.example
 ```
 (in the Terminal, `curl` instead of `curl.exe`). The attachment is called `env.example` because GitHub renames
 attachments whose names start with a dot.
@@ -821,6 +821,7 @@ messages never repeat the refused value.
 | `raizes.claude_projects` | Claude Code sessions (`~/.claude/projects`) |
 | `squads[]` | 1–6: `id`, `nome`, `lead` (the lead's role, `tech-lead`), `personagem`, `formato` `worktree` (launchable, default) or `sessao` (follow-only); `tipos` (`[feat, fix]`) and `modos` (`[goal, task]`) only with `worktree` |
 | `squads[].modelo` | optional: model of the squad's main session (`--model`), same rules as `runner.modelo` (letters, digits, `.`, `_`, `-`, up to 64, no leading `-`); overrides `runner.modelo` for that squad's tasks, routines and drafts (see [Squads and agents](#squads-and-agents)) |
+| `squads[].vista` | optional: how the squad's room is drawn on screen, `cima` (3/4 view, default) or `frente` (the old front view); any other value is an error |
 | `projectos[]` | 1–30: `id` (lowercase), `nome`, `glifo` (1–2 characters, «◆»), `repo` (folder in `raizes.projectos`, default = `id`) |
 | `colunas` | labels for `ideias`, `a-fazer`, `em-curso`, `a-espera`, `feito` (fixed keys and order), 1–30; without `a-espera`: «À espera de <`utilizador.nome`>» (an empty value doesn't validate) |
 | `biblioteca[]` | 0–12 sources: `id`, `rotulo`, `pasta` (relative to `<dados>/biblioteca`), `media` (`false`), optional `tipo` (`relatorios`, `estudos`, `planos`, `conhecimento`, `textos`); optional `arquivo_dias`, 7–3650: the runner archives on its own, at most once a day, the source's items unchanged for more than N days (ADR-012; without the key it never archives anything without a request; see [Biblioteca archive](#biblioteca-archive-adr-011)) |
@@ -1106,6 +1107,7 @@ launched by the Office are denied writes to this folder by default; a regular fi
 ---
 estado: pendente
 criado: 2026-10-31
+squad: dev
 ---
 # Título (senão o nome do ficheiro)
 ## O quê
@@ -1120,6 +1122,11 @@ texto
   count; a line `- [id] texto`, id `[A-Za-z0-9][A-Za-z0-9._-]{0,19}`. No valid lines → a single `*` decision.
 - ` → aprovado (AAAA-MM-DD)` / ` → recusado (AAAA-MM-DD)` at the end of the line = decision already taken.
 - The body is only sent on request (`GET /api/aprovacao?fonte=geral&ficheiro=`), masked.
+- `squad:` (optional) = the `id` of the squad the request is about, `[A-Za-z0-9_-]{1,40}`: that room's manager raises
+  a hand in the office. Without the key, with another value (spaces, accents, > 40 characters) or with a squad that is
+  not in `office.yaml`, it counts in the **1st room** (the 1st squad in `office.yaml`), like the runner's requests
+  (`accoes-*.md`, `rotina-*.md`). Each `aprovacoes` item in `/api/state` always carries `squad` (the id or `null`);
+  the v1 queue and `POST /api/decisao` do not change.
 
 **Submitting** `POST /api/decisao` (`Content-Type: application/json`, same `Origin`, `token` from `/api/state`):
 `{"token","fonte","ficheiro","id","accao":"aprovar|recusar|comentar","nota","sha256"}` → `202`. Errors: 400 (invalid
@@ -1438,8 +1445,38 @@ the repository, so the patterns also apply in the main checkout.
   last 24 h. **Day replay** (ADR-015, `GET /api/replay?dia=YYYY-MM-DD`, today and the 6 days before): the day rebuilt
   from task metas and transcripts at 60×/180×/600×, with no new writes. The task panel shows how the run ended
   (ADR-013: denied tools and API errors, read from `claude.log`). **Demo:** `/?demo=1` shows the office with made-up
-  data, without touching yours. The new `/api/state` fields are additive: `espera`, `falhas_exec`,
+  data, without touching yours; `/?demo=fluxo` shows one made-up task going through the whole squad, from request to PR
+  (brief, SPEC, PLAN, parallel build, QA with a fix, PR and CI, an approval and «Feito»), in a 90 s loop, with a
+  read-only board and the approvals in view; `&vel=2` speeds it up (0.25–8, for recording) and `&t=50` starts 50 s in. The new `/api/state` fields are additive: `espera`, `falhas_exec`,
   `tasks[].titulo/fim`, `tarefas/linhas/modelo/ramo` per agent and `today.inicio/intervalos`.
+- **A living room (0.7.0, ADR-026 and ADR-027):** each real state has a pose and a place; only changes between two polls animate
+  (loading the page, switching rooms or opening a past task shows the final pose at once). Only those the task called
+  and who have not finished sit at the desks: they come in through the door and walk to their desk (at most 2 walking;
+  the others just appear seated or leave at once). **Break area («copa»):** whoever finishes their part while the task
+  runs walks to the sofa (4 seats, by finish time; when full, the others leave through the door; the manager never
+  goes) and the ✓ and name stay on the empty desk (the task panel says «Já entregaram: …», already delivered); if called again, they walk back. When the task ends everyone
+  leaves, the break area too, and the light goes off; past tasks and reduced motion show only the final pose
+  (the break area is empty for any stopped task; in Replay it is always empty). The monitor shows a fixed icon of what each one
+  does (read, edit, terminal, tests, web, delegate, think) and whoever works is seen working: editing or in the terminal
+  the hands alternate 1 px (4 switches/s), running tests and the rest type slower (2/s), reading moves the head with
+  the hands still; with reduced motion, animations off or the tab hidden the hands stay still in the typing pose
+  (nobody types in the break area). «Working» =
+  wrote to the transcript less than 3 min ago, or is waiting on a tool that hasn't answered yet (a long Bash: tests,
+  build, recording) while the process is alive (fresh heartbeat); they stay seated with that tool's icon up to the
+  «preso?» (stuck) limit (25 min for a foreground Bash, 10 min for other tools). **Needs
+  you:** with an open approval for the squad (`squad:` key, see Approvals), the manager stands with a raised hand and
+  an amber «!» (5 slow pulses, then steady), even with the room dark; tapping it (or Tab + Enter) opens the oldest
+  approval. PR opened: confetti over the desk of whoever opened it and the manager claps; PR merged: a short banner
+  over the board; red CI: the beam turns twice in 3 s and goes away, the QA box turns red and the tester stands up. **Dark room
+  ≠ night:** with no running task (or «a preparar») the room is dark (veil over the desks, monitors and lamps off, ✓
+  on whoever worked); night is only the time (dark window, lamps on while a task runs). With reduced motion, «Animações»
+  off in ⚙ or the tab hidden, nothing moves and the room shows the same information still. The room's `aria-label`
+  says «sala apagada» (dark room), «na copa: …» (in the break area) and «precisa de ti: N aprovação(ões)» (needs you).
+- **3/4 room (ADR-028):** by default each room is drawn from above (3/4 view) with the Squad Office floor plan: Dev in
+  two 2×2 islands and a bench with the lead at the top; any other squad gets a generic room with desks only for who is
+  there (the lead and each agent called, islands filled from the door), a walkway to the break area and 1 to 20 seats
+  (beyond that they share). Name plates are cut with «…» (the full name is in the `<title>`, the `aria-label` and the
+  panel). `vista: frente` on a squad (see the `office.yaml` table) brings back the front view, as in 0.6.
 
 ### Security
 

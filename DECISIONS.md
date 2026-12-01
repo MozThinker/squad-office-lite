@@ -488,7 +488,8 @@ custo limitado por teste de CPU (`tests/test_r4.py`). Reverter = tirar a rota e 
 **Decisão:** o `index.html` não pode passar os 95 106 B (teste); o código novo vive em módulos estáticos, sem build
 nem bibliotecas: no arranque `topo.js`, `avisos.js`, `lateral.js`, `act.js`, `fabrica.js`, `ambiente.js`, `office.css`
 e `lateral.css`; por `import()`, quando são precisos, `paineis.js`, `entregas.js`, `tabelas.js`, `replay.js` e
-`demo.js` (só com `?demo=1`). A letra Pixelify Sans (SIL OFL 1.1, `static/fonts/OFL.txt`) só nos títulos.
+`demo.js` (só com `?demo=1`; com `?demo=fluxo` o `demo.js` carrega ainda o `fluxo.js`, o guião de uma tarefa da ideia ao
+PR, 28/11/2026). A letra Pixelify Sans (SIL OFL 1.1, `static/fonts/OFL.txt`) só nos títulos.
 
 **Alternativas recusadas:** um bundler (dependência e passo de build novos); tudo no `index.html` (já no limite).
 
@@ -974,3 +975,186 @@ tarefa ficou invisível no Quadro durante a cópia. E o Lite nunca removia workt
 fundida saem com o worktree. Mais 1 pedido ao GitHub por tarefa parada e por dia (≤ 10 por passagem). O estado
 `arquivada` já era tratado pelo Quadro (Feito). **Reverter:** tirar a linha `limpeza.processar` de
 `office_runner.uma_vez`; as metas já arquivadas ficam como estão.
+
+## ADR-026 · Sala com vida: camada própria, só eventos reais, pose final parada (2026-11-28)
+**Contexto:** a sala parecia morta (bonecos sempre sentados, mesmo os que a tarefa não chamou; mãos a piscar a 2 Hz;
+feixe do CI em ciclo eterno) e o estado só se lia nos balões (`docs/pareceres/2026-11-28-office-animacoes.md`). O SVG
+é refeito pelo `setHtml` sempre que muda, o que reinicia animações e perde o foco, e os eventos chegam de 8 em 8 s.
+
+**Decisão:** fases 1–5 do parecer, arte nossa em grelhas de texto (opção A do §4).
+- `static/sala_vida.js` (a pedido, ADR-016) reduz cada sondagem a uma vista da sala e anima só a diferença entre duas
+  vistas da mesma sala e tarefa. O SVG refeito desenha sempre a pose final, estática; o que tem duração (andar, «!»,
+  confete, faixa, feixe) e o `<button>` do gestor vivem em `#sala-vida`, irmã do SVG, nunca refeita.
+- Carregar, mudar de sala ou de tarefa, o histórico, o Replay, «reduzir movimento», `data-anim="off"` e o separador
+  escondido mostram só a pose final. Transições ≤ 3 s (o «!» dá 5 pulsos de 2 s e fica fixo); o único ciclo que fica
+  é o gesto de quem trabalha (≥ 1,2 s, `steps()`); só `transform`/`opacity`; no máximo 2 a andar.
+- O feixe do CI dá 2 voltas curtas (≤ 7 % da sala) e sai, em vez de ficar parado (a SPEC dizia «parado»): parado
+  tapava a secretária e o nome do Testes; o CI vermelho fica legível no véu, na sirene, na etiqueta e na casa QA.
+  As trocas de pose de andar e palmas (0,3 s) são fotogramas de movimento, não flashes, e acabam com a transição.
+- Na sala só está quem a tarefa chamou; sem tarefa a correr (ou «a preparar»), a sala fica apagada, distinta da noite.
+- As aprovações ganham `squad:` opcional no frontmatter (`[A-Za-z0-9_-]{1,40}`); o `/api/state` traz `squad` (id ou
+  `null`) em cada item; sem squad conhecida conta na 1.ª sala. A fila v1 e o `POST /api/decisao` não mudam.
+
+**Alternativas recusadas:** bibliotecas de animação (Lottie, PixiJS, GSAP: dependência e peso); arte de terceiros ou
+gerada por IA (licença num repo público); vida social e zonas (fases 6/7: eventos inventados ou arte nova); animar
+dentro do SVG refeito (reinício a cada sondagem e foco perdido); canvas (reescrita do desenho e da acessibilidade).
+
+**Consequências:** cada estado tem pose e lugar e lê-se parado. O `index.html` desce ≈ 2 KB (saem `fly`, `confetti`,
+`newPr` e `prevWorking`); o módulo pesa ≈ 18 KB (≈ 7 KB com gzip), só no browser. **Reverter:** tirar o `import()` do
+módulo e repor `fly`/`confetti` e a presença de todos em `room()`; o campo `squad` pode ficar (é aditivo).
+
+**Adenda (2026-11-29) · quem trabalha vê-se a trabalhar** (porta do Office #78): as mãos e a cabeça mexiam 1 px em
+ciclos de 1,2 s e 2,4 s, ao mesmo tempo e em todos os que trabalhavam; o dono do produto viu-o como regressão
+(«agentes já não aparecem a fazer typing quando estão a trabalhar»). Decisão do dono do produto: excepção explícita à
+regra «sem loops eternos» (e ao mínimo de 1 s por ciclo), **só para o gesto de trabalhar**, enquanto o agente está
+sentado a trabalhar.
+- Gesto por `act.kind` (`gestoDe()` no `sala_vida.js`): `editar` (Edit/Write/NotebookEdit; não há kind «escrever» à
+  parte) e `terminal` = mãos a escrever, 4 trocas/s (ciclo de `--dur-longa` = 500 ms, o tecto); `ler` = a cabeça
+  (`sv-cab`, 2,4 s) e mãos paradas; `testes`, `web`, `pensar`, `delegar`, genérico e sem kind = mãos a escrever
+  devagar (2 trocas/s), porque continua a ler-se «a trabalhar» sem competir com quem edita.
+- As mãos alternam 1 px na vertical (`transform`, `steps(1)`), nunca opacidade: não pisca, mexe; < 1 % da sala.
+- Parado (pose de escrever, legível): `prefers-reduced-motion`, `data-anim="off"` e separador escondido
+  (`#office[data-oculto]`, posto pelo `sala_vida.js`; também pára a cabeça); antes do `import()` e no Replay, idem.
+- Copa (ADR-027): quem lá está tem pose `"copa"`, a secretária fica vazia e o boneco do sofá é estático: não escreve.
+- O `index.html` só põe a classe `sv-<gesto>` no `<g>` das mãos (−55 B); a cabeça mexe só com `.sv-ler` ao lado
+  (`.work:has(~ .sv-ler) .cab`; sem `:has()` — Safari < 15.4, Firefox < 121 — a cabeça fica parada e as mãos
+  escrevem). Testes: `tests/sala_typing_test.mjs`; os testes de ciclos ≥ 1 s aceitam só estes 4 seletores das mãos.
+
+## ADR-027 · Copa para quem já entregou: zona na mesma sala, 4 lugares, ✓ na secretária (2026-11-29)
+**Contexto:** quem acabava a sua parte com a tarefa a correr saía pela porta; a sala não mostrava «já entregou», só
+«já não está» (fase 6 do parecer de 28/11, `docs/pareceres/2026-11-28-office-animacoes.md`).
+
+**Decisão:** faixa de baixo entre a porta e o Ajudante (x 44–158, y 216–255 do viewBox 320×258) com sofá de 4 lugares,
+máquina de café e tapete, em grelhas de texto nossas no `sala_vida.js` (`MOBILIA`, `GRELHAS.COPA`, cores fixas
+`COPA_COR`). Vão para a copa os papéis com todos os agentes `finished` enquanto a tarefa corre (inclui «a preparar»),
+pela hora de fim (o maior `end` do papel, comparado como texto ISO UTC: o `server.py` dá micro-segundos com «+00:00»,
+que o WebKit pode não ler com `Date.parse`), empate pela ordem do `SEATS`; os excedentes e o fim da tarefa saem pela
+porta; o gestor nunca vai; tarefa parada = copa vazia. O ✓ e o nome ficam na secretária vazia (o `desk()` não muda: a
+pose `"copa"` já dá cadeira vazia, sem «z» e monitor desligado). Mobília e ocupantes no SVG refeito (pose final, com a
+mobília também no Replay e sem ocupantes); só os passos na camada (`ir-copa`, `voltar` e `sair` da copa, com `lugar`),
+no mesmo limite de 2 a andar. Mudar de lugar no sofá ou entrar na copa vindo de fora (excedente que ganha lugar) é a
+transição `"copa"` com `ms 0`: sem caminho inventado. O caminho desce pelo corredor da coluna, segue o corredor y = 200
+e desce para o lugar, passando ≈ 0,3 s pelo encosto do sofá (aceite; alternativa: entrar pelo lado direito).
+Verificado numa rasterização da planta (secretárias, nomes, balões, «preso?», porta e etiqueta do CI): a copa não toca
+em nenhum; a planta do PLAN ficou como estava.
+
+**Alternativas recusadas:** ✓ na copa (sem espaço para nomes a 390 px); gente de pé (tapa a etiqueta do CI e a porta);
+mais lugares ou sala/planta nova (secretárias menores no iPhone); ocupantes na camada `#sala-vida` (geridos à mão a
+cada sondagem e fora da pose final do SVG); a copa decidida no `index.html` (mais bytes no tecto do ADR-016 e lógica
+sem teste puro); lugares no `office.yaml` (é planta do produto, como o `SEATS`).
+
+**Consequências:** sem mudanças de contratos v1, `/api/state` nem `office.yaml`. 71 `<rect>` de mobília sempre no
+SVG da sala e ≈ 24 por ocupante (167 com a copa cheia; `grelhaRle` junta as células seguidas da mesma cor). Peso (`wc -c`; gzip
+= `gzip -9c | wc -c`; antes = `origin/main`):
+
+| ficheiro | antes | depois | gzip antes | gzip depois |
+|---|---:|---:|---:|---:|
+| `static/sala_vida.js` | 18 962 | 24 636 (+5 674) | 7 840 | 9 962 (+2 122) |
+| `static/index.html` | 80 225 | 80 412 (+187) | 27 779 | 27 876 (+97) |
+| `static/office.css` | 25 181 | 25 181 (0) | 6 971 | 6 971 (0) |
+
+O acréscimo (+5 861 B, +2 219 B com gzip) passa os ≈ 5 KB do parecer por causa da revisão: a linha «Já entregaram: …» no
+painel da tarefa e o `<title>` de cada ocupante (a copa não tem nomes; o painel lista também quem não coube), a
+`grelhaRle` (−600 rects por pintura) e o andarilho que muda de destino a meio (`muda`/`emCurso`: não conta para o limite
+de 2 e é substituído ou, se só se levanta/senta, acaba logo, em vez de seguir para o lugar antigo).
+
+**Reverter:** tirar `vida?.copa()` do `room()` e o ramo `"copa"` de `poses()` (volta o «acaba → sai»).
+
+## ADR-028 · Sala em vista 3/4 com a planta A+ do Office e `squads[].vista` (2026-11-30)
+**Contexto:** no `main` todas as squads usavam a planta da Dev de frente: uma squad criada por modelo mostrava secretárias
+de papéis que não tem e juntava os agentes no «Biscate». O Office tem a sala 3/4 com a planta A+ (os seus ADR-030…036 e o
+parecer «disposição das salas» §8/§10/§12); esta é a fase 7 do parecer da vista 3/4 («o Lite com a mesma vida»).
+
+**Decisão:**
+1. **3/4 por omissão.** O `index.html` pede o `sala_cima.js` (o `sala_arte.js` com `modulepreload`) e este, num só
+   `Promise.all`, o `sala_cenario.js` e o `sala_planta.js` (sem pedidos em série). Antes de chegarem, ou se falharem,
+   pinta-se de frente. Motor = o `sala_vida.js` do Lite com os ramos 3/4 atrás de `sala.G`.
+2. **Planta pelo lead (D-1).** Os 10 leads da Dev → `dev`; qualquer outro (`lider`, `responsavel`, `comercial`, `editor`,
+   `plantao`, `cmo`, `lider-rnd`, `sre`…) → `generica`. Ganha lugar próprio quem é papel do `ROLES`, o lead ou tem id
+   `^[a-z0-9][a-z0-9-]{1,39}$` não interno; o resto vai para o «Biscate» (D-3). Placa = id, «Avulso», camisola de 8
+   cores por hash (D-4).
+3. **Genérica = regra A+ do Office (D-2′).** Ilhas 2×2 frente a frente, eixo porta → bancada, copa à esquerda; ilha da
+   porta → outra ilha → bancada → 2 de apoio; 2 bandas a partir de N = 13; canto de reunião (N ≤ 4), canto pequeno
+   (≤ 6), arquivo (≤ 8); alturas 350/414/538/602 u; N > 20 partilham o lugar do «Biscate» (ou o 20.º).
+4. **Sem director geral: o lead no topo do eixo** `[80, 157]` (chave interna `topo`, D-5/D-15). Na Dev o
+   `code-reviewer` ocupa a ilha que o lead deixou e o revisor que sobra senta-se em `[112, 157]`: 2 ilhas 2×2 sempre
+   cheias + bancada de 2, 350 u. `ajudante` («Faz-Tudo») e `general` («Biscate») só quando chamados, de costas na faixa
+   de apoio (+64 u, 414 u; D-16).
+5. **Secretárias vagas saem (D-17):** só há secretária de quem lá está; a cadeira vazia de quem está na copa/fora fica.
+6. **Pose, andar e paleta do Office A+ (D-18):** pose sentada de costas (ecrã por cima do ombro, cotovelos no typing,
+   realce do cabelo), `linhaAndar` com tecto de 15 s, paleta de 32 cores. Substituem as do #49, não se somam.
+7. **Textos e sinais (revisões):** `rotulo()` corta a placa em ≤ 8 glifos com «…» (o número final fica; nunca «-» antes
+   do «…») e `rotulos()` desempata as placas de quem está na sala; camisolas repetidas passam à seguinte livre. O balão é
+   um ícone; o texto da actividade vai para o `<title>`, o `aria-label` do lugar, o `#who` e o painel «Agora». Palmas
+   da 3/4 a 1 troca por segundo (nada alterna opacidade > 1×/s; o typing é `transform`, ADR-026).
+8. **Marketing, R&D e Support fora (D-6′):** nenhum modelo nem o `office.example.yaml` usa esses leads, o Support
+   depende de sondas que o Lite não tem e o `sala_cima_salas.js` (≈ 13 KB) seria peso sem caminho guiado; essas squads
+   caem na genérica.
+9. **`squads[].vista: cima|frente`** (`versao: 1` mantém-se); `frente` = `main` byte a byte (`tests/sala_frente_test.mjs`
+   com fixtures). Relógio da sala = `hA()` no `fuso` (D-10). Emenda o ADR-016 (tectos novos, abaixo), o ADR-026 e o
+   ADR-027 (copa da planta A+, mesmas regras de quem vai).
+10. **Nomes, idioma e capturas (D-7, D-12, D-19):** numa squad que não é a Dev não aparecem placas de papéis da Dev
+   (D-7); textos novos só em PT-PT, porque a UI do Lite não tem camada de traduções (D-12; o README.en descreve a
+   sala); capturas `docs/capturas/sala-fase7-*` antes/depois só com dados de demonstração (D-19). O «Seguir» do painel
+   guarda o id e o `paint()` normaliza-o com o `roleOf()` da sala visível (um id avulso com secretária própria na
+   genérica abre a ficha dele, como o Biscate de frente).
+
+**Alternativas recusadas:** copiar os módulos A+ e refazer o Lite por cima (perde a frente byte a byte e o que o #49
+já testou); manter a grelha de 5 colunas do #49 (corredores de 0,8 figura e vagas); trazer as salas desenhadas
+(13 KB para um caso que nenhum modelo cria); chave `salas:`/`papeis:` (obrigaria `versao: 2`).
+
+**Medidas** (`wc -c`; gzip = `gzip -9`; antes = `origin/main` 9ebc1cb; tectos testados em node):
+
+| ficheiro | antes | depois | gzip antes | gzip depois | tecto |
+|---|---:|---:|---:|---:|---:|
+| `static/index.html` | 80 357 | 80 852 | 27 893 | 28 083 | 80 869 |
+| `static/office.css` | 25 928 | 28 971 | 7 179 | 8 101 | 32 072 |
+| `static/sala_vida.js` | 25 246 | 24 452 | 10 156 | 9 950 | 25 246 |
+| `static/sala_frente.js` | — | 4 137 | — | 1 895 | — |
+| `static/sala_arte.js` | — | 14 336 | — | 5 368 | 14 336 |
+| `static/sala_cima.js` | — | 21 771 | — | 9 572 | 22 528 |
+| `static/sala_cenario.js` | — | 7 879 | — | 3 757 | 11 264 |
+| `static/sala_planta.js` | — | 13 820 | — | 6 220 | 13 824 |
+| `static/` (total) | 653 324 | 718 917 | | | |
+
+Módulos 3/4 por `import()`: 57 806 B (24 917 B com gzip), só na 3/4.
+
+Nós do `<svg>` do `#sala` na pose final (`tools/capturas_sala.mjs --nos`, iguais a 390 e 1440 px): Dev 926 → 522,
+genérica-3 737 → 345, genérica-6 755 → 451, genérica-10 767 → 607 (de frente no `main` → 3/4).
+
+`medir()` do parecer (`tests/medir.mjs`, porte verificado contra o original; figura = 12 px; todos os percursos
+porta → lugar e lugar → copa):
+
+| sala | lugares | altura (u) | corredor mín. | entrada da copa | chão livre |
+|---|---:|---:|---:|---:|---:|
+| Dev | 10 | 350 | 1,2 | 1,9 | 57 % |
+| Dev com apoio | 12 | 414 | 1,2 | 1,9 | 58,6 % |
+| genérica 3 / 6 / 10 | 3 / 6 / 10 | 350 | 1,2 | 1,9 | 73,9 / 69,3 / 58,8 % |
+| genérica 12 / 13 / 20 | 12 / 13 / 20 | 414 / 414 / 602 | 1,2 | 1,9 | 59,3 / 57,3 / 58,7 % |
+
+Desempenho (`--desempenho`: 4 a escrever e 2 a ir e vir de 4,5 em 4,5 s, 12 s de rAF, 2 corridas; % de fotogramas
+> 33 ms · nº > 100 ms depois do 1.º s):
+
+| sala | browser | largura | `main` (frente) | depois (3/4) |
+|---|---|---|---|---|
+| Dev | Chromium CPU 4× | 390 | 0,87 % · 4 / 1,18 % · 6 | 1,20 % · 5 / 1,04 % · 4 |
+| Dev | Chromium CPU 4× | 1440 | 1,02 % · 4 / 1,01 % · 5 | 1,20 % · 5 / 1,89 % · 5 |
+| Dev | WebKit | 390 | 0,69 % · 2 / 1,30 % · 6 | 0,83 % · 1 / 0,55 % · 1 |
+| Dev | WebKit | 1440 | 0,84 % · 3 / 0,70 % · 2 | 0,97 % · 2 / 0,69 % · 1 |
+| genérica-10 | Chromium CPU 4× | 390 | 0,56 % · 2 / 0,42 % · 3 | 1,21 % · 3 / 2,33 % · 3 |
+| genérica-10 | Chromium CPU 4× | 1440 | 0,56 % · 2 / 0,56 % · 2 | 1,75 % · 3 / 0,90 % · 3 |
+| genérica-10 | WebKit | 390 | 0,27 % · 1 / 0,69 % · 1 | 3,37 % · 2 / 0,41 % · 2 |
+| genérica-10 | WebKit | 1440 | 0,27 % · 0 / 0,27 % · 0 | 1,12 % · 2 / 0,27 % · 2 |
+
+A máquina de medida é partilhada e ruidosa: a Dev Chromium 1440 deu 3,1–4,0 % numa 1.ª passagem e 0,74–1,89 % em
+passagens alternadas com o `main` (1,00–1,02 %); a tabela mostra as alternadas. A genérica-10 não é comparável 1:1:
+no `main` todos os agentes inventados caem no «Biscate» e ninguém anda (sala parada); na 3/4 há 2 a andar e, em
+Chromium CPU 4×, fica até +1,8 p.p. e com o pior fotograma em 400–500 ms (repintura da planta na sondagem). A Dev fica
+dentro de +1 p.p. e com o mesmo nº > 100 ms; o WebKit igual ou melhor.
+
+**Fora:** salas desenhadas, secretárias vagas, `salas:`/`papeis:`, `vista` no `configurar.py`, 6.ª fusão da paleta,
+i18n da UI.
+
+**Reverter:** por squad, `vista: frente` no `office.yaml`. De vez: apagar `sala_cima.js`, `sala_cenario.js`,
+`sala_planta.js` e `sala_arte.js`, a linha do `paint()` que pede o `sala_cima.js`, a linha `G.A` do `render()` e o
+`import` do `demo.js` (o `sala_frente.js` pode voltar ao `sala_vida.js`).

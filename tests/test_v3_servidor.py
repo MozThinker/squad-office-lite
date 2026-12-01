@@ -765,6 +765,24 @@ class ChavesTest(Live):
                     self.assertEqual(sorted(a), CHAVES["agente"])
         self.assertTrue(any(t["agents"] for t in st["tasks"]))
 
+    def test_chaves_da_aprovacao_iguais_ao_ficheiro(self):
+        # CA-7: «squad» sempre presente (string ou null), com e sem a chave no frontmatter
+        with tempfile.TemporaryDirectory() as d:
+            root, fila = Path(d) / "geral", Path(d) / "fila"
+            root.mkdir()
+            fila.mkdir()
+            for nome, extra in (("a.md", "squad: dev\n"), ("b.md", "")):
+                (root / nome).write_text(f"---\nestado: pendente\ncriado: 2026-10-23\n{extra}---\n# T\n\n"
+                                         "## Decisões\n- [P1] Publicar\n", encoding="utf-8")
+            with unittest.mock.patch.object(server, "APROVACOES", {"geral": root}), \
+                    unittest.mock.patch.object(server, "FILA", fila):
+                aprs = server.build_state(NOW)["aprovacoes"]
+        self.assertEqual([a["squad"] for a in aprs], ["dev", None])
+        for a in aprs:
+            self.assertEqual(sorted(a), CHAVES["aprovacao"])
+            for x in a["decisoes"]:
+                self.assertEqual(sorted(x), CHAVES["decisao"])
+
 
 # --- CA-47: nada do input/resultado das ferramentas sai (/api/state e /api/quadro) ---
 S = "SEGREDO-"

@@ -36,7 +36,7 @@ test("CA-38: a camada da noite vai por baixo do quadro, das secretárias, dos ba
   const room = HTML.slice(HTML.indexOf("function room(task) {"), HTML.indexOf("\n}\n", HTML.indexOf("function room(task) {")));
   const i = room.indexOf("amb.fundo(");
   assert.ok(i > 0);
-  for (const depois of ["// quadro:", "desk(role", "bubble(", "stuckTag(", "ciLight()"]) assert.ok(room.indexOf(depois) > i, depois);
+  for (const depois of ["// quadro:", "desk(", "bubble(", "stuckTag(", "ciLight()"]) assert.ok(room.indexOf(depois) > i, depois);
   const f = AM.fundo(258);
   assert.match(f, /^<g class="amb" aria-hidden="true"><rect class="amb-e" width="320" height="258" fill="#050a24"\/>/);
   assert.doesNotMatch(f, /var\(--/);   // cores fixas: o desenho é igual nos 5 temas
@@ -88,7 +88,7 @@ test("CA-40: diasReplay = hoje e os 6 dias anteriores no fuso da config", () => 
 
 test("CA-43: replay só a pedido, com setHtml no desenho e o #info a dizer que está ao vivo", () => {
   assert.match(HTML, /\$\("#rp-b"\)\.onclick = \(\) => \(rpP \|\|= import\("\.\/replay\.js"\)\)/);
-  assert.match(HTML, /setHtml\(\$\("#office"\), room\(t\)\);/);
+  assert.match(HTML, /setHtml\(\$\("#sala"\), room\(t\)\);/);
   assert.match(ler("replay.js"), /Só o escritório está em replay/);
   assert.doesNotMatch(ler("replay.js"), /Amsterdam|Amesterdão/);
 });
@@ -120,6 +120,47 @@ test("CA-48: estadoDemo igual para os mesmos argumentos e com as chaves do servi
   assert.equal(s.espera.n, s.espera.itens.length);
   assert.ok(s.today.intervalos.every((x) => Object.keys(x).join() === "squad,ini,fim"));
   assert.equal(s.today.inicio, "2026-11-16T22:00:00.000Z");   // 00:00 em Maputo
+});
+
+test("CA-23: estadoDemo com 1 aprovação de exemplo na squad da 1.ª sala, 1 aberta, com as chaves do servidor e no «à tua espera»", () => {
+  const s = D.estadoDemo(AGORA, 3, CFG);
+  assert.equal(s.aprovacoes.length, 1);
+  const [a] = s.aprovacoes;
+  assert.deepEqual(Object.keys(a).sort(), [...CHAVES.aprovacao].sort());
+  for (const x of a.decisoes) assert.deepEqual(Object.keys(x).sort(), [...CHAVES.decisao].sort());
+  assert.deepEqual([a.fonte, a.ficheiro, a.squad, a.abertas, a.criado], ["geral", "demo-pedido.md", "dev", 1, "2026-11-17"]);
+  assert.equal(a.decisoes.filter((x) => x.aberta).length, 1);
+  assert.equal(D.estadoDemo(AGORA, 3, { ...CFG, squads: [CFG.squads[1], CFG.squads[0]] }).aprovacoes[0].squad, "notas");
+  assert.equal(D.estadoDemo(AGORA).aprovacoes[0].squad, "dev");   // sem config: a sala de omissão
+  const apr = s.espera.itens.filter((i) => i.tipo === "aprovacao");
+  assert.deepEqual(apr.map((i) => [i.chave, i.abertas, i.desde]), [["apr:geral/demo-pedido.md", 1, "2026-11-16T22:00:00.000Z"]]);
+  const desde = s.espera.itens.map((i) => Date.parse(i.desde));
+  assert.deepEqual(desde, [...desde].sort((x, y) => x - y));   // mais antigo primeiro, como o server._espera
+});
+
+test("CA-23: na demo o GET /api/aprovacao do pedido de exemplo dá 200, outro 404, e o POST continua 503 «demo»", async () => {
+  const el = () => ({ insertAdjacentHTML() {}, textContent: "", append() {} });
+  class Storage { getItem() { return null; } setItem() {} removeItem() {} }
+  const w = { location: { search: "?demo=1", href: "http://x/?demo=1", hash: "", pathname: "/" }, Response, Storage, localStorage: new Storage(),
+    fetch: async () => new Response(JSON.stringify(CFG), { status: 200 }), history: { replaceState() {} }, addEventListener() {},
+    document: { createElement: el, head: { append() {} }, body: { classList: { add() {} } }, querySelector: el, addEventListener() {}, title: "" } };
+  await D.instalar(w);
+  const r = await w.fetch("api/aprovacao?fonte=geral&ficheiro=demo-pedido.md", { cache: "no-store" });
+  assert.equal(r.status, 200);
+  const c = await r.json();
+  assert.deepEqual(Object.keys(c).sort(), ["corpo", "cortado", "ficheiro", "fonte", "sha256", "titulo"]);
+  assert.equal(c.titulo, D.estadoDemo(AGORA, 1, CFG).aprovacoes[0].titulo);
+  assert.match(c.corpo, /^# Demonstração: orçamento da campanha\n/);
+  for (const q of ["fonte=geral&ficheiro=outro.md", "fonte=outra&ficheiro=demo-pedido.md", ""])
+    assert.equal((await w.fetch("api/aprovacao?" + q)).status, 404, q);
+  const p = await w.fetch("api/decisao", { method: "POST", body: "{}" });
+  assert.equal(p.status, 503);
+  assert.equal((await p.json()).motivo, "demo");
+  assert.equal((await w.fetch("api/aprovacao?fonte=geral&ficheiro=demo-pedido.md", { method: "POST" })).status, 503);
+});
+
+test("P-6: na demo abrir o cartão e «Ver o pedido completo» funcionam; aprovar/recusar continuam bloqueados", () => {
+  assert.match(ler("demo.js"), /\.apr button:not\(\[data-a=tog\], \[data-a=full\]\)"/);
 });
 
 test("CA-48: replayDemo com a forma do GET /api/replay (v: 1)", () => {
@@ -161,7 +202,7 @@ test("CA-48/49: instalar só faz o GET api/config e só escreve chaves «demo:»
 });
 
 test("CA-48/49: demo.js antes dos módulos e do 1.º poll; «Ver uma demonstração» nos primeiros passos", () => {
-  const b = HTML.indexOf("const boot = /[?&]demo=1(&|$)/.test(location.search) ? import(\"./demo.js\")");
+  const b = HTML.indexOf("const boot = /[?&]demo=(1|fluxo)(&|$)/.test(location.search) ? import(\"./demo.js\")");
   assert.ok(b > 0);
   assert.match(HTML, /boot\.then\(lerCfg\)\.then\(\(\) => \{ bibRoute\(\); qRoute\(\); tick\(\);/);
   assert.match(HTML, /boot\.then\(\(\) => \{\n\/\/ barra de contadores/);

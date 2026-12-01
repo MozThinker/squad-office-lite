@@ -30,7 +30,7 @@ test("CA-50: nenhum módulo a pedido é importado estaticamente nem no arranque"
       assert.doesNotMatch(s, new RegExp(`import\\s*(?:[\\w*{}\\s,]+from\\s*)?["']\\./${n}["']`), `${f}: import estático de ${m}`);
       assert.doesNotMatch(s, new RegExp(`<script[^>]+${n}|<link[^>]+${m.replace(".js", "\\.css")}`), `${f}: ${m} no HTML`);
       for (const l of s.split("\n").filter((x) => x.includes(`import("./${m}")`)))
-        assert.match(l, m === "demo.js" ? /demo=1/ : /\|\|= import\(/, `${f}: ${m} fora de um carregamento preguiçoso: ${l.trim()}`);
+        assert.match(l, m === "demo.js" ? /demo=\(1\|fluxo\)/ : /\|\|= import\(/, `${f}: ${m} fora de um carregamento preguiçoso: ${l.trim()}`);
     }
   }
   for (const m of ["topo.js", "lateral.js", "fabrica.js", "ambiente.js"]) assert.match(HTML, new RegExp(`import\\("\\./${m.replace(".", "\\.")}"\\)`), m);

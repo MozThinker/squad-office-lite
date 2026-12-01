@@ -19,7 +19,8 @@
       "modos": [
         "goal",
         "task"
-      ]
+      ],
+      "vista": "cima"
     }
   ],
   "projectos": [

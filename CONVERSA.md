@@ -1,4 +1,4 @@
-# A Conversa (Squad Office Lite 0.6.2)
+# A Conversa (Squad Office Lite 0.7.0)
 
 [English](CONVERSA.en.md) · [README](README.md)
 
@@ -64,17 +64,17 @@ Office, têm de ser dois utilizadores). Pacotes: `acl` e `systemd`.
    ```bash
    sudo -i
    mkdir -p /usr/local/src && cd "$(mktemp -d)"
-   curl -fLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/squad-office-lite-0.6.2.tar.gz
-   curl -fLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/SHA256SUMS
-   sha256sum -c SHA256SUMS && tar xzf squad-office-lite-0.6.2.tar.gz --no-same-owner -C /usr/local/src
-   mv /usr/local/src/squad-office-lite-0.6.2 /usr/local/src/office-lite-0.6.2
+   curl -fLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/squad-office-lite-0.7.0.tar.gz
+   curl -fLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/SHA256SUMS
+   sha256sum -c SHA256SUMS && tar xzf squad-office-lite-0.7.0.tar.gz --no-same-owner -C /usr/local/src
+   mv /usr/local/src/squad-office-lite-0.7.0 /usr/local/src/office-lite-0.7.0
    ```
 3. **O grupo do túnel** (com `tls: externo`, a omissão): cria um grupo só para quem chega ao socket do guardião (o
    utilizador do Office não pode pertencer-lhe), ex. `sudo groupadd cloudflared`, e corre lá o `cloudflared` (ver
    «Túnel», abaixo).
 4. Na pasta do root, vê o que seria feito e depois instala:
    ```bash
-   cd /usr/local/src/office-lite-0.6.2
+   cd /usr/local/src/office-lite-0.7.0
    ./instalar-conversa.sh --office <utilizador do Office> --dono <o teu utilizador> --grupo-socket cloudflared --verificar
    sudo ./instalar-conversa.sh --office <utilizador do Office> --dono <o teu utilizador> --grupo-socket cloudflared
    ```

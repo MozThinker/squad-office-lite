@@ -23,6 +23,7 @@ FONTE = re.compile(r"[\w-]+")
 FICHEIRO = re.compile(r"[\w.-]+\.md")
 DEC_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,19}")
 SHA = re.compile(r"[0-9a-f]{64}")
+SQUAD = re.compile(r"[A-Za-z0-9_-]{1,40}")   # chave opcional «squad:» do frontmatter; outro valor (ou com cara de segredo) → None
 # gramática igual à do aplicador do runner (runner/decisoes.py: frontmatter, linhas, feitas, pendente): o Office
 # só mostra em aberto o que o aplicador aceita aplicar
 FRONT = re.compile(r"---\n(.*?)\n---", re.S)
@@ -203,6 +204,7 @@ def parse_pedido(text: str, nome: str) -> dict | None:
         decisoes = [{"id": "*", "texto": titulo, "valor": None, "lanca": None, "feito": None, "data": None}]
     return {"titulo": titulo, "criado": front.get("criado", ""), "estado": front.get("estado", ""),
             "resumo": resumo, "datas": datas or None, "decisoes": decisoes,
+            "squad": sq if SQUAD.fullmatch(sq := front.get("squad", "")) and reader.mask(sq) == sq else None,
             "corpo": "\n".join(body)}
 
 
@@ -300,7 +302,7 @@ def listar(dirs: dict[str, Path], fila: Path, tz, now: float) -> list[dict]:
                         "criado": criado.isoformat(), "idade_dias": max(0, (hoje - criado).days),
                         "estado": reader.mask(p["estado"]), "resumo": _clip(p["resumo"], RESUMO_MAX),
                         "datas": _clip(p["datas"], DATAS_MAX) if p["datas"] else None,
-                        "sha256": sha, "abertas": abertas, "decisoes": decisoes})
+                        "sha256": sha, "abertas": abertas, "squad": p["squad"], "decisoes": decisoes})
     out.sort(key=lambda a: (a["criado"], a["fonte"], a["ficheiro"]))
     return out
 

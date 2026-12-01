@@ -5,4 +5,7 @@
             "started", "status", "titulo", "turns", "working"],
  "agente": ["act", "active", "desc", "end", "finished", "last", "linhas", "modelo", "ramo", "role", "start", "stuck",
             "tarefas"],
- "lider": ["act", "linhas", "modelo", "ramo", "role", "stuck", "tarefas"]}
+ "lider": ["act", "linhas", "modelo", "ramo", "role", "stuck", "tarefas"],
+ "aprovacao": ["abertas", "criado", "datas", "decisoes", "estado", "ficheiro", "fonte", "idade_dias", "resumo",
+               "sha256", "squad", "titulo"],
+ "decisao": ["aberta", "data", "feito", "id", "lanca", "lancamento", "recebido", "texto", "valor"]}

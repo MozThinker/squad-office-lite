@@ -109,7 +109,7 @@ SQUADS: tuple = ()
 LEADS: dict = {}
 FORMATO: dict = {}
 STATIC = Path(__file__).parent / "static"
-ACTIVE_S = 180          # actividade no transcript há menos disto = a trabalhar
+ACTIVE_S = 180          # transcript activo há menos disto = a trabalhar (ou à espera de ferramenta: _waiting)
 STALE_S = 30 * 60       # "a correr" sem actividade há mais disto = provavelmente parada
 RECENT_S = 30 * 86400   # tarefas terminadas que ainda aparecem (pela mtime da meta)
 AGENTS_S = 3 * 86400    # terminadas há mais disto saem sem agentes (nem se olha para os transcripts)
@@ -984,6 +984,14 @@ def _stuck(fs: _FileState | None, mtime: float, now: float) -> bool:
     return p is not None and p[0] != "delegar" and now - mtime > (STUCK_TERM_S if p[3] else STUCK_S)
 
 
+def _waiting(fs: _FileState | None, mtime: float, now: float) -> bool:
+    # à espera de uma ferramenta (Bash longo: gravação, testes, build): o ÚLTIMO tool_use sem resultado conta como
+    # «a trabalhar» mesmo com o transcript parado há > ACTIVE_S, até ao limite do _stuck (daí em diante é «preso?»);
+    # delegar não conta (quem trabalha é o subagente). Só com o processo vivo: quem chama decide (espera=)
+    p = fs.pending.get(fs.last_id) if fs is not None and fs.last_id else None
+    return p is not None and p[0] != "delegar" and now - mtime <= (STUCK_TERM_S if p[3] else STUCK_S)
+
+
 def _gh_task(states: list) -> dict:
     prs = sorted((fs.pr for fs in states if fs.pr), key=lambda p: p[2])
     cis = sorted((fs.ci for fs in states if fs.ci), key=lambda c: c[1])
@@ -994,8 +1002,11 @@ def _gh_task(states: list) -> dict:
             "at": max(ats) if ats else None}
 
 
-def _session(project_dir: Path, stem: str, now: float, track, ctx: tuple, states: list, latest: bool = True) -> tuple:
+def _session(project_dir: Path, stem: str, now: float, track, ctx: tuple, states: list, latest: bool = True,
+             espera: bool = False) -> tuple:
     # uma sessão: mtime do <stem>.jsonl + os seus subagentes
+    # espera: processo vivo (heartbeat fresco / regra das squads por meta): um subagente à espera de uma ferramenta
+    # conta como activo (_waiting)
     # track: "all" (a correr: principal + subagentes), "ended" (só a principal e os já seguidos) ou None
     # latest: é a sessão principal mais recente (subagentes sem toolUseId só estão vivos nesta)
     main = project_dir / f"{stem}.jsonl"
@@ -1035,7 +1046,7 @@ def _session(project_dir: Path, stem: str, now: float, track, ctx: tuple, states
             "end": _iso_ts(mtime) if finished else None,
             "last": _iso_ts(mtime),
             "finished": finished,
-            "active": not finished and now - mtime < ACTIVE_S,
+            "active": not finished and (now - mtime < ACTIVE_S or (espera and alive and _waiting(fs, mtime, now))),
             "act": _act(fs) if alive else None,
             "stuck": alive and not finished and _stuck(fs, mtime, now),
             **_extras(fs),
@@ -1045,13 +1056,13 @@ def _session(project_dir: Path, stem: str, now: float, track, ctx: tuple, states
     return agents, last, (main_fs, st.st_mtime)
 
 
-def _agents(project_dir: Path, now: float, track, ctx: tuple, states: list) -> tuple:
+def _agents(project_dir: Path, now: float, track, ctx: tuple, states: list, espera: bool = False) -> tuple:
     # worktree: todas as sessões do worktree; a principal (lead) é a mais recente
     agents, last, lead = [], 0.0, (None, 0.0)
     sessions = [(p.stat().st_mtime, p.stem) for p in project_dir.glob("*.jsonl")]
     newest = max(sessions, default=(0, None))[1]
     for _, stem in sessions:
-        a, t, main = _session(project_dir, stem, now, track, ctx, states, stem == newest)
+        a, t, main = _session(project_dir, stem, now, track, ctx, states, stem == newest, espera)
         agents += a
         last = max(last, t)
         if main[1] >= lead[1]:
@@ -1060,12 +1071,12 @@ def _agents(project_dir: Path, now: float, track, ctx: tuple, states: list) -> t
     return agents, last, lead
 
 
-def _meta_agents(m: dict, now: float, track, ctx: tuple, states: list) -> tuple:
+def _meta_agents(m: dict, now: float, track, ctx: tuple, states: list, espera: bool = False) -> tuple:
     # squads sessao: só a sessão indicada na meta (a pasta do repo tem todas)
     sid, cdir = m.get("session_id"), m.get("claude_dir")
     if not (_safe(sid) and _safe(cdir)) or not (CLAUDE / cdir / f"{sid}.jsonl").is_file():
         return [], 0.0, (None, 0.0)
-    return _session(CLAUDE / cdir, sid, now, track, ctx, states)
+    return _session(CLAUDE / cdir, sid, now, track, ctx, states, espera=espera)
 
 
 def _heartbeat_age(workdir: Path, now: float) -> float | None:
@@ -1250,18 +1261,21 @@ def build_state(now: float | None = None) -> dict:
         if m.get("mode") == "dry-run":   # ensaio: não segue transcripts
             track = None
         ctx, states = (squad, tid, lead), []
+        # à espera de um comando longo conta como «a trabalhar» só com o processo vivo: worktree exige heartbeat
+        # fresco (lançadores antigos sem heartbeat ficam na regra antiga); squads por meta, a regra do «vivo»
+        espera = live and (beat is not None or not dev)
         if track is None:
             agents, last, main = [], 0.0, (None, 0.0)
         elif dev:
             project_dir = _dev_dir(m, tid)
-            agents, last, main = (_agents(project_dir, now, track, ctx, states)
+            agents, last, main = (_agents(project_dir, now, track, ctx, states, espera)
                                   if project_dir is not None and project_dir.is_dir() else ([], 0.0, (None, 0.0)))
         else:
-            agents, last, main = _meta_agents(m, now, track, ctx, states)
+            agents, last, main = _meta_agents(m, now, track, ctx, states, espera)
         last = max(last, meta_path.stat().st_mtime)
         idle = now - last
         working = [a["role"] for a in agents if a["active"]] if not dead else []
-        lead_active = live and not working and idle < ACTIVE_S
+        lead_active = live and not working and (idle < ACTIVE_S or (espera and _waiting(main[0], main[1], now)))
         if dead:
             dead_ids.append(tid)
             shown = "morreu"

@@ -54,17 +54,17 @@ O Lite instala-se de duas formas:
    depois de instalar (o instalador não o pede nem o guarda; ver [Credenciais do Claude](#credenciais-do-claude)).
    O `gh` instala-se pelas [instruções oficiais para Ubuntu](https://github.com/cli/cli/blob/trunk/docs/install_linux.md);
    no `gh auth login` usa de preferência um [token só para os repositórios do Office](#token-do-github).
-3. **Descarrega e instala o Office.** O endereço fica fixado à versão (`v0.6.2`), para leres sempre o mesmo script
+3. **Descarrega e instala o Office.** O endereço fica fixado à versão (`v0.7.0`), para leres sempre o mesmo script
    que o livro e este README descrevem.
    **Forma prudente** (recomendada: lês o script antes de o correr):
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.6.2/get.sh
+   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh
    less get.sh
-   bash get.sh --versao 0.6.2
+   bash get.sh --versao 0.7.0
    ```
    **Com um comando:**
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.6.2/get.sh | bash -s -- --versao 0.6.2
+   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh | bash -s -- --versao 0.7.0
    ```
    > Este comando descarrega um script da internet e corre-o no teu servidor, com o teu utilizador. Só o faças com
    > endereços em que confias, e de preferência lê-o primeiro. O `get.sh` confere o sha256 do pacote: isso apanha uma
@@ -77,14 +77,14 @@ O Lite instala-se de duas formas:
    prudente. Opções (depois de `bash -s --` no comando de uma linha, ou de `bash get.sh`):
    - `--sem-perguntas`: as respostas vêm do ambiente (ver o cabeçalho do `install.sh`; `OFFICE_GIT_NOME` e
      `OFFICE_GIT_EMAIL` para a identidade do git; sem elas, e sem identidade no git, só avisa). Ex.:
-     `curl -fsSL …/get.sh | bash -s -- --versao 0.6.2 --sem-perguntas`;
-   - `--versao X.Y.Z`: instala essa versão em vez da última (`… | bash -s -- --versao 0.6.2`);
+     `curl -fsSL …/get.sh | bash -s -- --versao 0.7.0 --sem-perguntas`;
+   - `--versao X.Y.Z`: instala essa versão em vez da última (`… | bash -s -- --versao 0.7.0`);
    - as outras opções passam ao `install.sh` (ex.: `--proxy traefik --rede <rede>`).
 
    **Verificação opcional da origem.** O sha256 só confirma que o pacote não se estragou. Para confirmar que foi
    construído pelo repositório público (atestação do GitHub; precisa do `gh` com sessão), descarrega o pacote à mão e:
    ```bash
-   gh attestation verify squad-office-lite-0.6.2.tar.gz --repo MozThinker/squad-office-lite
+   gh attestation verify squad-office-lite-0.7.0.tar.gz --repo MozThinker/squad-office-lite
    ```
    Só as versões publicadas com atestação passam. Uma falha aqui é motivo para não instalar e reportar (ver
    [`SECURITY.md`](SECURITY.md)).
@@ -124,7 +124,7 @@ de reinício. Se mudaste as `raizes`, corre outra vez `./install.sh` (não volta
 
 O mesmo `get.sh`, sem `--versao` (instala a última versão publicada; lê o aviso em «Instalação»):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.6.2/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.0/get.sh | bash
 ```
 A versão instalada passa para `~/squad-office-lite.anterior-<data>` e a nova fica em `~/squad-office-lite`.
 `~/office-lite` (config, `.env`, credenciais e dados) não é tocada pelo `get.sh`; o `install.sh` só volta a
@@ -435,17 +435,17 @@ só neste PC. A squad só trabalha enquanto o PC está ligado e o Docker Desktop
    ```bash
    mkdir -p ~/office && cd ~/office
    ```
-3. **Descarrega o `compose.yaml`** da versão 0.6.2. As imagens do Office e do runner vêm fixadas por digest: o que
+3. **Descarrega o `compose.yaml`** da versão 0.7.0. As imagens do Office e do runner vêm fixadas por digest: o que
    corre é sempre o que foi publicado com esta versão.
    No PowerShell (é `curl.exe`, não `curl`):
    ```powershell
-   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/compose.yaml
+   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/compose.yaml
    ```
    No Terminal:
    ```bash
-   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/compose.yaml
+   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/compose.yaml
    ```
-   Também o podes descarregar pelo browser, na página da release `v0.6.2`, e guardá-lo nesta pasta com o nome
+   Também o podes descarregar pelo browser, na página da release `v0.7.0`, e guardá-lo nesta pasta com o nome
    `compose.yaml`. Para mudar a porta ou a pasta dos projectos, ver
    [Mudar a porta, o endereço ou a pasta dos projectos](#mudar-a-porta-o-endereço-ou-a-pasta-dos-projectos) (opcional).
    **No Linux**, cria já o `.env` com o teu utilizador e grupo, antes do passo 4, para os ficheiros dos projectos
@@ -522,7 +522,7 @@ Sem `.env` valem as omissões. Para mudar, descarrega o `env.example` da release
 `compose.yaml`, tira o `#` das linhas que queres mudar e corre `docker compose up -d` (no Linux já tens um `.env` do
 passo 3: não o substituas, acrescenta-lhe as linhas):
 ```powershell
-curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.6.2/env.example
+curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.0/env.example
 ```
 (no Terminal, `curl` em vez de `curl.exe`). O anexo chama-se `env.example` porque o GitHub muda o nome dos anexos que
 começam por ponto.
@@ -786,6 +786,7 @@ as mensagens de erro nunca repetem o valor recusado.
 | `raizes.claude_projects` | sessões do Claude Code (`~/.claude/projects`) |
 | `squads[]` | 1–6: `id`, `nome`, `lead` (papel do líder, `tech-lead`), `personagem`, `formato` `worktree` (lançável, omissão) ou `sessao` (só acompanhada); `tipos` (`[feat, fix]`) e `modos` (`[goal, task]`) só em `worktree` |
 | `squads[].modelo` | opcional: modelo da sessão principal da squad (`--model`), mesmas regras de `runner.modelo` (letras, dígitos, `.`, `_`, `-`, até 64, sem `-` inicial); ganha ao `runner.modelo` nas tarefas e rotinas dessa squad e nos rascunhos dela (ver [Squads e agentes](#squads-e-agentes)) |
+| `squads[].vista` | opcional: desenho da sala da squad no ecrã, `cima` (vista 3/4, omissão) ou `frente` (o desenho antigo, de frente); outro valor é erro |
 | `projectos[]` | 1–30: `id` (minúsculas), `nome`, `glifo` (1–2 caracteres, «◆»), `repo` (pasta em `raizes.projectos`, omissão = `id`) |
 | `colunas` | rótulos de `ideias`, `a-fazer`, `em-curso`, `a-espera`, `feito` (chaves e ordem fixas), 1–30; sem `a-espera`: «À espera de <`utilizador.nome`>» (um valor vazio não valida) |
 | `biblioteca[]` | 0–12 fontes: `id`, `rotulo`, `pasta` (relativa a `<dados>/biblioteca`), `media` (`false`), `tipo` opcional (`relatorios`, `estudos`, `planos`, `conhecimento`, `textos`); `arquivo_dias` opcional, 7–3650: o runner arquiva sozinho, no máximo 1× por dia, os itens da fonte sem alterações há mais de N dias (ADR-012; sem a chave nunca arquiva nada sem pedido; ver [Arquivo da Biblioteca](#arquivo-da-biblioteca-adr-011)) |
@@ -1061,6 +1062,7 @@ lançadas pelo Office têm a escrita nesta pasta negada por omissão; ficheiro r
 ---
 estado: pendente
 criado: 2026-10-31
+squad: dev
 ---
 # Título (senão o nome do ficheiro)
 ## O quê
@@ -1075,6 +1077,11 @@ texto
   `## Decisões`; linha `- [id] texto`, id `[A-Za-z0-9][A-Za-z0-9._-]{0,19}`. Sem linhas válidas → uma decisão `*`.
 - ` → aprovado (AAAA-MM-DD)` / ` → recusado (AAAA-MM-DD)` no fim da linha = decisão já tomada.
 - O corpo só sai a pedido (`GET /api/aprovacao?fonte=geral&ficheiro=`), mascarado.
+- `squad:` (opcional) = o `id` da squad a quem o pedido diz respeito, `[A-Za-z0-9_-]{1,40}`: o gestor dessa sala
+  levanta a mão no escritório. Sem a chave, com outro valor (espaços, acentos, > 40 caracteres) ou com uma squad que
+  não está no `office.yaml`, conta na **1.ª sala** (a 1.ª squad do `office.yaml`), como os pedidos do runner
+  (`accoes-*.md`, `rotina-*.md`). Cada item de `aprovacoes` no `/api/state` traz sempre `squad` (o id ou `null`); a
+  fila v1 e o `POST /api/decisao` não mudam.
 
 **Envio** `POST /api/decisao` (`Content-Type: application/json`, mesmo `Origin`, `token` do `/api/state`):
 `{"token","fonte","ficheiro","id","accao":"aprovar|recusar|comentar","nota","sha256"}` → `202`. Erros: 400 (campos
@@ -1379,9 +1386,41 @@ fica limpo. Esse ficheiro é do repositório, por isso os padrões valem também
   pronto nos últimos 7 dias, «por ler» nas últimas 24 h. **Replay do dia** (ADR-015, `GET /api/replay?dia=AAAA-MM-DD`,
   hoje e 6 dias antes): o dia reconstruído das metas e dos transcripts, a 60×/180×/600×, sem escrita nova. O painel da
   tarefa mostra como acabou a execução (ADR-013: recusas de ferramentas e erros da API, lidos do `claude.log`).
-  **Demonstração:** `/?demo=1` mostra o escritório com dados inventados, sem tocar nos teus. Os campos novos do
+  **Demonstração:** `/?demo=1` mostra o escritório com dados inventados, sem tocar nos teus; `/?demo=fluxo` mostra
+  uma tarefa inventada a passar pela squad inteira, do pedido ao PR (brief, SPEC, PLAN, construção em paralelo, QA com
+  uma correcção, PR e CI, uma aprovação e «Feito»), em ciclo de 90 s, com o Quadro só de leitura e as Aprovações à
+  vista; `&vel=2` acelera (0,25–8, para gravar) e `&t=50` começa aos 50 s do ciclo. Os campos novos do
   `/api/state` são aditivos: `espera`, `falhas_exec`, `tasks[].titulo/fim`, `tarefas/linhas/modelo/ramo` por agente e
   `today.inicio/intervalos`.
+- **Sala com vida (0.7.0, ADR-026 e ADR-027):** cada estado real tem pose e lugar; só mudanças entre duas sondagens animam
+  (carregar a página, mudar de sala ou ver uma tarefa do histórico mostra logo a pose final). Nas secretárias só está
+  quem a tarefa chamou e ainda não acabou: entra pela porta e anda até à secretária (no máximo 2 a andar; os outros
+  aparecem já sentados ou saem logo). **Copa:** quem acaba a sua parte com a tarefa a correr anda até ao sofá da copa
+  (4 lugares, por hora de fim; com a copa cheia os outros saem pela porta; o gestor nunca vai) e o ✓ e o nome ficam na
+  secretária vazia (o painel da tarefa diz «Já entregaram: …»); se voltar a ser chamado, volta à secretária. No fim da tarefa saem todos, também da copa, e a luz
+  apaga; no histórico e com «reduzir movimento» só a pose final (copa vazia em qualquer tarefa parada; no Replay a
+  copa aparece sempre vazia). O monitor mostra um ícone fixo do que cada um faz (ler, editar,
+  terminal, testes, web, delegar, pensar) e quem trabalha vê-se a trabalhar: a editar ou no terminal alterna as mãos
+  1 px (4 trocas/s), a correr testes e no resto escreve mais devagar (2/s), a ler mexe a cabeça com as mãos paradas;
+  com «reduzir movimento», «Animações» desligado ou o separador escondido as mãos ficam paradas na pose de escrever
+  (quem está na copa não escreve). «A trabalhar» = escreveu
+  no transcript há menos de 3 min ou está à espera de uma ferramenta que ainda não respondeu (um Bash longo: testes,
+  build, gravação) com o processo vivo (heartbeat fresco); fica sentado com o ícone dessa ferramenta até ao limite do
+  «preso?» (25 min para um Bash em 1.º plano, 10 min para as outras). **Precisa de ti:** com uma
+  aprovação em aberto da squad (chave `squad:`, ver [Aprovações](#aprovações-decisões-adr-001)), o gestor levanta-se
+  de mão no ar com um «!» âmbar (5 pulsos lentos e depois fixo), também com a sala apagada; tocar nele (ou Tab +
+  Enter) abre a aprovação mais antiga no painel de Aprovações. PR aberto: confete na secretária de quem o abriu e
+  palmas do gestor; PR integrado: faixa sobre o quadro; CI vermelho: o feixe dá 2 voltas em 3 s e sai, a casa QA fica vermelha
+  e o Testes levanta-se. **Sala apagada ≠ noite:** sem tarefa a correr (ou «a preparar») a sala fica apagada (véu
+  sobre as secretárias, monitores e candeeiros desligados, ✓ em quem trabalhou); a noite é só a hora (janela escura e
+  candeeiros acesos com tarefa). Com «reduzir movimento» no sistema, «Animações» desligado no ⚙ ou o separador
+  escondido, nada se mexe: a sala mostra logo a mesma informação parada. O `aria-label` da sala diz «sala apagada»,
+  «na copa: …» e «precisa de ti: N aprovação(ões)».
+- **Sala em 3/4 (ADR-028):** por omissão cada sala é desenhada vista de cima (3/4), com a planta do Squad Office: a Dev em
+  2 ilhas 2×2 e uma bancada com o lead no topo; qualquer outra squad numa sala genérica só com as secretárias de quem lá
+  está (o lead e cada agente chamado, em ilhas a partir da porta), corredor até à copa e de 1 a 20 lugares (a partir
+  daí partilham). Placas cortadas com «…» (o nome inteiro no `<title>`, no `aria-label` e no painel). `vista: frente`
+  numa squad (tabela do [office.yaml](#officeyaml)) volta ao desenho de frente, igual ao 0.6.
 
 ### Segurança
 

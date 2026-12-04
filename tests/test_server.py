@@ -713,7 +713,12 @@ class RunnerEstadoTest(ServerTest):
         self.meta("t-incompleta", "incompleta")
         self.meta("t-ensaio", "concluída", mode="dry-run")
         self.meta("m-1", "concluída", root=self.mkt, squad="marketing")   # squad sessao não conta
+        self.meta("t-arq-erro", "arquivada", status_antes_arquivo="erro", pr="https://x/pull/1")
+        self.meta("t-arq-sem-pr", "arquivada")
         self.assertIs(server.build_state()["tarefa_entregue"], False)
+        self.meta("t-arquivada", "arquivada", status_antes_arquivo="concluída")   # a limpeza não desfaz o passo
+        self.assertIs(server.build_state()["tarefa_entregue"], True)
+        (self.tasks / "t-arquivada" / "meta.json").unlink()
         for st in ("concluída", "parcial (PR draft)"):
             with self.subTest(st=st):
                 # de qualquer idade: antes do corte RECENT_S (a meta já nem aparece em tasks)

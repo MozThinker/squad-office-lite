@@ -170,6 +170,43 @@ class BuildStateTest(unittest.TestCase):
         p = self.tarefa(self.estado(), "viva-mkt")["progress"]
         self.assertEqual((p["amostra"], p["tipico_s"], p["fases"]), (5, 1800, None))
 
+    def test_concluida(self):
+        pr = "https://github.com/exemplo-org/x/pull/3 (merged)"
+        sim = [{"status": "concluída"}, {"status": "parcial (PR draft)"},
+               {"status": "arquivada", "status_antes_arquivo": "concluída"},
+               {"status": "arquivada", "status_antes_arquivo": "parcial (PR draft)", "pr": ""},
+               {"status": "arquivada", "pr": pr, "finished_at": "2026-11-20T10:00:00"},
+               {"status": "arquivada", "pr": "", "pr_url": "https://x/pull/3", "finished_at": "2026-11-20T10:00:00"}]
+        nao = [{"status": "erro"}, {"status": "a correr", "pr": pr}, {},
+               {"status": "arquivada", "status_antes_arquivo": "erro", "pr": pr, "finished_at": "2026-11-20"},
+               {"status": "arquivada", "status_antes_arquivo": None, "pr": pr, "finished_at": "2026-11-20"},
+               {"status": "arquivada", "pr": pr},                                   # sem finished_at
+               {"status": "arquivada", "pr": " ", "finished_at": "2026-11-20"},     # sem PR
+               {"status": "arquivada", "pr": None, "pr_url": None, "finished_at": "2026-11-20"},
+               {"status": "arquivada", "finished_at": "2026-11-20"}]
+        for m in sim:
+            with self.subTest(m=m):
+                self.assertTrue(server.concluida(m))
+        for m in nao:
+            with self.subTest(m=m):
+                self.assertFalse(server.concluida(m))
+
+    def test_arquivadas_contam_para_a_estimativa(self):
+        # 2/12/2026: dev_task.py cleanup e a limpeza do Lite gravam «arquivada» por cima do estado final
+        pr = "https://github.com/exemplo-org/x/pull/3 (merged)"
+        for i, d in enumerate((10, 20)):
+            self.meta(f"antes{i}", d, status="arquivada", status_antes_arquivo="concluída", fim_atras_h=i + 1)
+        self.meta("antiga-pr", 30, status="arquivada", pr=pr, fim_atras_h=3)           # sem o campo: PR + fim
+        self.meta("antiga-url", 40, status="arquivada", pr_url="https://x/pull/4", fim_atras_h=4)
+        self.meta("parcial", 50, status="arquivada", status_antes_arquivo="parcial (PR draft)", fim_atras_h=5)
+        # não contam
+        self.meta("erro", 90, status="arquivada", status_antes_arquivo="erro", pr=pr, fim_atras_h=6)
+        self.meta("interrompida", 90, status="arquivada", status_antes_arquivo="interrompida", pr=pr, fim_atras_h=7)
+        self.meta("sem-pr", 90, status="arquivada", fim_atras_h=8)
+        self.meta("viva", 15, status="a correr")
+        p = self.tarefa(self.estado(), "viva")["progress"]
+        self.assertEqual((p["amostra"], p["tipico_s"], p["pct"]), (5, 1800, 50))
+
     def test_duration_s_como_recurso(self):
         for i in range(5):
             p = self.meta(f"sem-fim{i}", 10, duration_s=1200)

@@ -1,5 +1,24 @@
 # Changelog
 
+## Lite 0.7.2 (2026-12-04)
+
+Correcção. `versao: 1` do `office.yaml`, os contratos v1 e o `/api/state` não mudam.
+
+- **A estimativa da barra de progresso volta a aparecer com tarefas arquivadas:** a estimativa (mediana das últimas
+  concluídas, mínimo 5) e as concluídas do dia («O meu dia», histórico) só contavam os estados de concluída; desde que
+  o `dev_task.py cleanup` e a limpeza do Lite (ADR-025) gravam `arquivada` por cima do estado final, as tarefas
+  deixavam de contar e a estimativa desaparecia. Agora uma tarefa `arquivada` conta se o `status_antes_arquivo` era de
+  concluída ou, sem esse campo (arquivadas antes de 2/12/2026), se tem PR (`pr` ou `pr_url`) e `finished_at`;
+  arquivadas depois de erro, incompletas ou interrompidas não contam (`server.concluida`). O estado mostrado no Quadro
+  não muda.
+- **A limpeza do Lite guarda o estado anterior:** ao arquivar, o `runner/limpeza.py` grava `status_antes_arquivo`
+  (como o `dev_task.py`).
+- **O runner aceita o token da subscrição `sk-ant-oat02-`:** o Claude Code 2.1.332 avisa que o prefixo do
+  `CLAUDE_CODE_OAUTH_TOKEN` pode passar a acabar em `oat02-` além de `oat01-`. O runner (`lancador.CRED_OAUTH`) e o
+  `configurar.py` do modo Docker recusavam-no e a tarefa fechava em «erro»; agora aceitam `sk-ant-oat` com dois
+  algarismos e `-` (`oat01-`, `oat02-`…). A chave de API continua a recusar qualquer `sk-ant-oat…`. As pistas ao
+  utilizador (runner, `configurar.py`, `install.sh`, README) dizem «`sk-ant-oat01-` (ou `oat02-`)».
+
 ## Lite 0.7.1 (2026-12-01)
 
 Correcção. `versao: 1` do `office.yaml`, os contratos v1 e o `/api/state` não mudam.

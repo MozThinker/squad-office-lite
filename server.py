@@ -121,6 +121,22 @@ TAIL_FIRST = 256 * 1024  # 1.ª leitura de um transcript para actividade: só o 
 FEED_N = 30
 HISTORY_DAYS = 30
 DONE_STATUS = ("concluída", "parcial (PR draft)", "concluido")
+ARQUIVADA = "arquivada"   # dev_task.py cleanup e runner/limpeza.py gravam-no por cima do estado final
+
+
+def concluida(m: dict) -> bool:
+    """A tarefa acabou bem (amostras da estimativa e contagens do dia); não muda o estado mostrado.
+    «arquivada» conta se o estado anterior (status_antes_arquivo) era de concluída; sem esse campo (arquivadas antes
+    de 2/12/2026) conta só com PR e finished_at. Arquivada depois de erro/incompleta/interrompida não conta."""
+    status = m.get("status")
+    if status in DONE_STATUS:
+        return True
+    if status != ARQUIVADA:
+        return False
+    if "status_antes_arquivo" in m:
+        return m["status_antes_arquivo"] in DONE_STATUS
+    pr = m.get("pr") or m.get("pr_url")
+    return isinstance(pr, str) and bool(pr.strip()) and bool(m.get("finished_at"))
 # leitor (allowlist): squads sessao → CLAUDE/<claude_dir da meta>/<session_id>.jsonl, com claude_dir um nome simples
 # (_safe) e session_id um UUID; squads worktree → pasta derivada do worktree (_dev_dir). Sessões interactivas
 # (entrypoint "cli") nunca saem (_squad_session).
@@ -1215,8 +1231,9 @@ def build_state(now: float | None = None) -> dict:
         cost, turns, dur = _costs(m, squad, workdir, running)
         start = _aware(m.get("started_at"))
         _add_total(totals, squad, start, cost, wins)
-        _add_day(days, squad, start, status in DONE_STATUS, cost, dur)
-        if status in DONE_STATUS and m.get("mode") != "dry-run":
+        acabou = concluida(m)
+        _add_day(days, squad, start, acabou, cost, dur)
+        if acabou and m.get("mode") != "dry-run":
             fim = _aware(m.get("finished_at"))
             d = progresso.duracao(start.timestamp() if start else None, fim.timestamp() if fim else None, dur)
             if d is not None:
@@ -1236,7 +1253,7 @@ def build_state(now: float | None = None) -> dict:
                 aux_titulo[(squad, tid)] = h1
             if isinstance(m.get("result"), str):
                 aux_result[(squad, tid)] = m["result"]
-            entregue = entregue or (dev and status in ("concluída", "parcial (PR draft)"))
+            entregue = entregue or (dev and status != "concluido" and acabou)   # «concluido»: só squads sessão
         dry = "dry-run" in (m.get("mode"), status)
         item = _waiting_item(m, tid, squad) if dev else None
         if item:

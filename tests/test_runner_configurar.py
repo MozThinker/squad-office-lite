@@ -360,10 +360,26 @@ def test_token_da_subscricao_explica_e_grava(amb, capsys):
     for frase in ("docker compose run --rm runner claude setup-token", "outra janela", "volume «segredos»",
                   "só o runner", "Risco", "ambiente do claude"):
         assert frase in out, frase
-    assert "sk-ant-oat01-, não o código do browser: tenta de novo" in err
+    assert "sk-ant-oat01- (ou oat02-), não o código do browser: tenta de novo" in err
     assert (amb.segredos / "claude.env").read_text() == f"CLAUDE_CODE_OAUTH_TOKEN={OAUTH}\n"
     assert [p.split(" ")[0] for p in amb.perguntas] == ["Escolhe", "Token", "Token"]
     sem_segredos(amb, out + err, OAUTH, API)
+
+
+def test_token_oat02_aceite_e_chave_de_api_recusa_o(amb, capsys):
+    oat02 = "sk-ant-oat02-CONFoauth_9876543210-xyz"   # prefixo novo do claude setup-token (Claude Code 2.1.332)
+    assert conf.valida_credencial("oauth", oat02) is None
+    assert conf.valida_credencial("api", oat02) == "isso é um token da subscrição: escolhe a opção 2"
+    assert conf.valida_credencial("oauth", "sk-ant-oat2-CONF") is not None
+    tudo_interactivo(amb)
+    conf.main([])
+    capsys.readouterr()
+    amb.responder("2", segredos=(oat02,))
+    assert conf.main(["--credenciais"]) == 0
+    out, err = capsys.readouterr()
+    assert "tenta de novo" not in err
+    assert (amb.segredos / "claude.env").read_text() == f"CLAUDE_CODE_OAUTH_TOKEN={oat02}\n"
+    sem_segredos(amb, out + err, oat02, API)
 
 
 def test_nunca_corre_setup_token_nem_le_credentials(amb, monkeypatch):

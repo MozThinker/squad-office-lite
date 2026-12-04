@@ -249,7 +249,7 @@ CRED_CHAVE=""
 CRED_VALOR=""
 explicar_token() {  # o token da subscrição escreve-o o utilizador: o instalador não o lê, valida nem grava
   info "O instalador não pede nem guarda o token da subscrição. Escreve-o tu em $CASA/claude.env (uma linha"
-  info "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…) ou em $CASA/runner.env, e corre chmod 600 no ficheiro. Ver README,"
+  info "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat…) ou em $CASA/runner.env, e corre chmod 600 no ficheiro. Ver README,"
   info "«Credenciais do Claude»."
 }
 explicar_setup_token() {  # opção 2: como gerar o token no computador do utilizador (o instalador continua sem o ler)
@@ -261,7 +261,7 @@ explicar_setup_token() {  # opção 2: como gerar o token no computador do utili
   info "Para o gerar, no teu computador:"
   # caminho absoluto: no ssh sem shell interactiva o ~/.local/bin (onde o claude costuma estar) não entra no PATH
   info "  ssh -t $(id -un)@${vps:-<IP da VPS>} $(command -v claude || echo claude) setup-token"
-  info "e copia a linha que começa por sk-ant-oat01-, não o código do browser."
+  info "e copia a linha que começa por sk-ant-oat01- (ou oat02-), não o código do browser."
 }
 segredo_seguro() {  # segredo_seguro <ficheiro>: se existir, ficheiro normal, do utilizador, sem bits 077; senão erro
   local f=$1 dono modo

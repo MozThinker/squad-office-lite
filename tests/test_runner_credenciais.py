@@ -16,6 +16,7 @@ from tests.test_runner_comum import lancador, office_runner, officecfg
 
 API = "sk-ant-api03-SEGREDOapi_0123456789-abc"
 OAUTH = "sk-ant-oat01-SEGREDOoauth_9876543210-xyz"
+OAUTH2 = "sk-ant-oat02-SEGREDOoauth_9876543210-xyz"   # prefixo novo do claude setup-token (Claude Code 2.1.332)
 
 
 def sha(v: str) -> str:
@@ -301,6 +302,8 @@ FUMO = "sk-ant-fumo-0123456789abcdef"   # o da CI de fumo
 
 @pytest.mark.parametrize("texto, esperado", [
     (f"CLAUDE_CODE_OAUTH_TOKEN={OAUTH}\n", {"CLAUDE_CODE_OAUTH_TOKEN": OAUTH}),
+    (f"CLAUDE_CODE_OAUTH_TOKEN={OAUTH2}\n", {"CLAUDE_CODE_OAUTH_TOKEN": OAUTH2}),
+    ("CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat02-x\n", {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat02-x"}),
     (f"ANTHROPIC_API_KEY={API}\n", {"ANTHROPIC_API_KEY": API}),
     (f"ANTHROPIC_API_KEY={FUMO}\n", {"ANTHROPIC_API_KEY": FUMO}),
     ("ANTHROPIC_API_KEY=sk-ant-x\n", {"ANTHROPIC_API_KEY": "sk-ant-x"}),
@@ -314,8 +317,12 @@ def test_formato_valido_aceite(tmp_path, texto, esperado):
     "SEGREDOabc#def0123",
     API,                                    # chave de API na variável do token
     "sk-ant-oat01-",                        # sem corpo
-    "sk-ant-oat02-SEGREDO0123",
+    "sk-ant-oat02-",                        # sem corpo (o prefixo novo também)
+    "sk-ant-oat1-SEGREDO0123",              # versão com um só algarismo
+    "sk-ant-oatab-SEGREDO0123",             # versão sem algarismos
+    "sk-ant-oat02SEGREDO0123",              # sem o - depois da versão
     "sk-ant-oat01-SEGREDO.0123",
+    "sk-ant-oat02-SEGREDO.0123",
     "xsk-ant-oat01-SEGREDO0123",
 ])
 def test_oauth_fora_do_formato(tmp_path, valor):
@@ -323,12 +330,12 @@ def test_oauth_fora_do_formato(tmp_path, valor):
     with pytest.raises(lancador.Falha) as e:
         lancador.credenciais(f)
     msg = str(e.value)
-    assert msg == ("credenciais do Claude inválidas (claude.env: copia a linha que começa por sk-ant-oat01-, "
-                   "não o código do browser)")
+    assert msg == ("credenciais do Claude inválidas (claude.env: copia a linha que começa por sk-ant-oat01- "
+                   "(ou oat02-), não o código do browser)")
     assert "SEGREDO" not in msg   # mensagem fixa: nunca o valor
 
 
-@pytest.mark.parametrize("valor", [OAUTH, "sk-ant-oat01-x", "sk-ant-oatSEGREDO"])
+@pytest.mark.parametrize("valor", [OAUTH, "sk-ant-oat01-x", "sk-ant-oatSEGREDO", "sk-ant-oat02-x", OAUTH2])
 def test_token_da_subscricao_na_chave_de_api(tmp_path, valor):
     with pytest.raises(lancador.Falha) as e:
         lancador.credenciais(cred_env(tmp_path, f"ANTHROPIC_API_KEY={valor}\n"))

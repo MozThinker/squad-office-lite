@@ -192,7 +192,9 @@ nota de 2026-11-07, explica-a. (1) O prompt de cada tarefa ganha uma secção «
 (nunca uma lista fixa: a config é a verdade) e a forma permitida (um comando por chamada, Write/Edit para ficheiros,
 tentar de novo antes de desistir); `ferramentas: []` ⇒ sem promessas, regista o que foi recusado; `auto`/
 `bypassPermissions` ⇒ só os proibidos. O brief nunca entra nessa secção. (2) Formato das credenciais igual no
-instalador e no runner: `sk-ant-oat01-[A-Za-z0-9_-]+` para o token, `sk-ant-[A-Za-z0-9_-]+` sem `sk-ant-oat` para a
+instalador e no runner: `sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]+` para o token
+(`oat01-` e, desde a 0.7.2, `oat02-`; antes só `oat01-`),
+`sk-ant-[A-Za-z0-9_-]+` sem `sk-ant-oat` para a
 chave de API (o prefixo `sk-ant-` e não `sk-ant-api` por compatibilidade com o `sk-ant-fumo-…` da CI). (3) Parar uma
 tarefa fica só documentado (`pkill`; retoma até 2 vezes). Alternativa recusada: lançar com `systemd-run` (dependência
 do D-Bus de utilizador, muda o pai do processo, as retomas e os testes, por um caso raro).

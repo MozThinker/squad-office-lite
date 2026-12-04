@@ -58,17 +58,17 @@ There are two ways to install the Lite:
    [Claude credentials](#claude-credentials)).
    Install `gh` following the [official instructions for Ubuntu](https://github.com/cli/cli/blob/trunk/docs/install_linux.md);
    for `gh auth login`, preferably use a [token limited to the Office repositories](#github-token).
-3. **Download and install the Office.** The URL is pinned to the version (`v0.7.1`), so you always read the same
+3. **Download and install the Office.** The URL is pinned to the version (`v0.7.2`), so you always read the same
    script that the book and this README describe.
    **Careful way** (recommended: you read the script before running it):
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh
+   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.2/get.sh
    less get.sh
-   bash get.sh --versao 0.7.1
+   bash get.sh --versao 0.7.2
    ```
    **One command:**
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh | bash -s -- --versao 0.7.1
+   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.2/get.sh | bash -s -- --versao 0.7.2
    ```
    > This command downloads a script from the internet and runs it on your server, as your user. Only do it with
    > URLs you trust, and preferably read it first. `get.sh` checks the package's sha256: that catches a corrupted
@@ -81,14 +81,14 @@ There are two ways to install the Lite:
    that is what the careful way is for. Options (after `bash -s --` in the one-line command, or after `bash get.sh`):
    - `--sem-perguntas` (no questions): the answers come from the environment (see the header of `install.sh`;
      `OFFICE_GIT_NOME` and `OFFICE_GIT_EMAIL` for the git identity; without them, and with no identity in git, it only
-     warns). E.g.: `curl -fsSL …/get.sh | bash -s -- --versao 0.7.1 --sem-perguntas`;
-   - `--versao X.Y.Z`: installs that version instead of the latest (`… | bash -s -- --versao 0.7.1`);
+     warns). E.g.: `curl -fsSL …/get.sh | bash -s -- --versao 0.7.2 --sem-perguntas`;
+   - `--versao X.Y.Z`: installs that version instead of the latest (`… | bash -s -- --versao 0.7.2`);
    - any other options are passed on to `install.sh` (e.g. `--proxy traefik --rede <rede>`).
 
    **Optional origin check.** The sha256 only confirms that the package is not corrupted. To confirm that it was
    built by the public repository (GitHub attestation; needs `gh` logged in), download the package manually and run:
    ```bash
-   gh attestation verify squad-office-lite-0.7.1.tar.gz --repo MozThinker/squad-office-lite
+   gh attestation verify squad-office-lite-0.7.2.tar.gz --repo MozThinker/squad-office-lite
    ```
    Only versions published with an attestation pass. A failure here is a reason not to install and to report it (see
    [`SECURITY.en.md`](SECURITY.en.md)).
@@ -129,7 +129,7 @@ needs no restart. If you changed the `raizes`, run `./install.sh` again (it does
 
 The same `get.sh`, without `--versao` (it installs the latest published version; read the warning in “Installation”):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.2/get.sh | bash
 ```
 The installed version moves to `~/squad-office-lite.anterior-<data>` and the new one goes to `~/squad-office-lite`.
 `~/office-lite` (config, `.env`, credentials and data) is not touched by `get.sh`; `install.sh` only asks again for
@@ -329,7 +329,8 @@ PATH. Of the credential it only sees the format and the file mode, never the val
   `git config --global user.name "O teu nome"` and `git config --global user.email "tu@exemplo.com"` (or run
   `./install.sh` again, which asks for them if missing) and launch the task again.
 - **the installer rejects the Claude key.** The API key starts with `sk-ant-` (without `oat`) and goes in option 1. A
-  subscription token (`sk-ant-oat01-…`) is not pasted into the installer: write it to `claude.env` yourself (see
+  subscription token (`sk-ant-oat01-…` or `sk-ant-oat02-…`) is not pasted into the installer:
+  write it to `claude.env` yourself (see
   [Claude credentials](#claude-credentials)).
 - **I want to stop a task.**
   `python3 ~/squad-office-lite/runner/office_runner.py parar <id da tarefa>` (the id is the name of the task's folder
@@ -452,17 +453,17 @@ your PC. You don't install `claude`, `gh`, `git` or Python: they come in the run
    ```bash
    mkdir -p ~/office && cd ~/office
    ```
-3. **Download the `compose.yaml`** for version 0.7.1. The Office and runner images are pinned by digest: what runs is
+3. **Download the `compose.yaml`** for version 0.7.2. The Office and runner images are pinned by digest: what runs is
    always what was published with this version.
    In PowerShell (it's `curl.exe`, not `curl`):
    ```powershell
-   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/compose.yaml
+   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.2/compose.yaml
    ```
    In the Terminal:
    ```bash
-   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/compose.yaml
+   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.2/compose.yaml
    ```
-   You can also download it with the browser, from the `v0.7.1` release page, and save it in this folder as
+   You can also download it with the browser, from the `v0.7.2` release page, and save it in this folder as
    `compose.yaml`. To change the port or the projects folder, see
    [Changing the port, the address or the projects folder](#changing-the-port-the-address-or-the-projects-folder) (optional).
    **On Linux**, create the `.env` with your user and group now, before step 4, so that the project files belong to
@@ -527,7 +528,8 @@ it is, where it is stored and the risk:
    ```
    docker compose run --rm runner claude setup-token
    ```
-   Open the link it shows in the browser, confirm with your account and copy the line that starts with `sk-ant-oat01-`
+   Open the link it shows in the browser, confirm with your account and copy the line that starts with
+   `sk-ant-oat01-` (or `sk-ant-oat02-`)
    (not the code the browser shows);
 3. go back to the first window and paste it (it isn't shown on screen).
 
@@ -542,7 +544,7 @@ Without a `.env` the defaults apply. To change them, download the release's `env
 `compose.yaml` folder, remove the `#` from the lines you want to change and run `docker compose up -d` (on Linux you
 already have a `.env` from step 3: don't replace it, add the lines to it):
 ```powershell
-curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/env.example
+curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.2/env.example
 ```
 (in the Terminal, `curl` instead of `curl.exe`). The attachment is called `env.example` because GitHub renames
 attachments whose names start with a dot.
@@ -917,7 +919,8 @@ enough). When its PR is merged (from the same repository, not a fork, and opened
 changes to tracked files, no new files left unadded and the local HEAD is equal to or an ancestor of the PR's last
 commit (a squash merge counts too), it removes the worktree, the local branch and the session transcript (the folder
 in `raizes.claude_projects` named after the worktree; kept if it has `memory/`), and the task becomes `arquivada`
-(Done, on the Quadro; the `tasks/<id>/` folder stays). New files that don't block: dependency folders
+(Done, on the Quadro; the `tasks/<id>/` folder stays; the previous status is kept in `status_antes_arquivo` and, if it
+was a finished one, the task still counts for the progress bar estimate and for the day's finished tasks). New files that don't block: dependency folders
 (`node_modules`, `.venv`, `venv*` with `pyvenv.cfg`, `__pycache__`, `.pytest_cache`) and what the runner copied
 (agents, messages, actions); files ignored by `.gitignore` go away with the worktree. Open PR: it stays. PR closed
 without merge, no PR (repository without a remote, business squads), uncommitted changes, any other new file, commits
@@ -1035,14 +1038,15 @@ Two options:
   and writes `claude.env` for you.
 - **Subscription token** (Claude Pro/Max): **the installer neither asks for it nor stores it**; you write the file
   yourself. Generate the token on the VPS itself, from your computer (`ssh -t <utilizador>@<vps> claude setup-token`:
-  it opens a link that you confirm in the browser) and copy the line that starts with `sk-ant-oat01-` (not the code
+  it opens a link that you confirm in the browser) and copy the line that starts with
+  `sk-ant-oat01-` (or `sk-ant-oat02-`) (not the code
   the browser shows). If `ssh` says `claude: command not found`, use the full path:
   `ssh -t <utilizador>@<vps> '~/.local/bin/claude setup-token'`. Then, on the VPS:
   ```bash
   install -m 600 /dev/null ~/office-lite/claude.env
   nano ~/office-lite/claude.env
   ```
-  and write a single line, `CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…`, with your token. Never put the token in command
+  and write a single line, `CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat…`, with your token. Never put the token in command
   arguments (e.g. `echo sk-ant-… > …`): it ends up in the shell history and in the process list. It uses your
   subscription's limits.
 
@@ -1063,7 +1067,8 @@ setup-token` already filled in, and reads nothing. 3 writes no credential: it us
 `claude` on the VPS.
 The API key is read without being echoed on screen and must start with `sk-ant-`
 (only letters, digits, `_` and `-`); a subscription token pasted there is refused. The runner reads `claude.env`
-(written by the installer or by you) with the same rules plus the token rule (`sk-ant-oat01-` followed by letters,
+(written by the installer or by you) with the same rules plus the token rule (`sk-ant-oat01-`,
+`sk-ant-oat02-` or another `sk-ant-oat` with two digits and `-`, followed by letters,
 digits, `_` or `-`): if it doesn't match the format, the task ends in «erro» with «credenciais do Claude inválidas»
 ("invalid Claude credentials") and the rule, never the value. The file must have mode `0600` and be owned by you;
 with looser permissions or another owner the installer and the runner refuse it (the task ends in «erro» asking for

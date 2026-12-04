@@ -82,7 +82,7 @@ class Credenciais(unittest.TestCase):
 
     def explicou(self, r):
         self.assertIn("O instalador não pede nem guarda o token da subscrição. Escreve-o tu em "
-                      f"{self.casa}/claude.env (uma linha\nCLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…) ou em "
+                      f"{self.casa}/claude.env (uma linha\nCLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat…) ou em "
                       f"{self.casa}/runner.env, e corre chmod 600 no ficheiro. Ver README,\n«Credenciais do Claude».",
                       r.stdout)
         self.assertNotIn(TOKEN, r.stdout + r.stderr)

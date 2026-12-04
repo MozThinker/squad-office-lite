@@ -63,7 +63,8 @@ ENDERECO = "http://localhost:8080"
 TEXTO_TOKEN = """O token da subscrição deixa a squad usar a tua subscrição do Claude (Pro/Max) em vez de uma chave de API.
 Quem o gera és tu: abre outra janela do PowerShell ou do Terminal, na pasta do compose.yaml, e corre
     docker compose run --rm runner claude setup-token
-Segue o browser e copia a linha que começa por sk-ant-oat01- (não o código do browser). Depois cola-a aqui.
+Segue o browser e copia a linha que começa por sk-ant-oat01- ou sk-ant-oat02- (não o código do browser).
+Depois cola-a aqui.
 Fica guardado no volume «segredos» (claude.env, só leitura para o dono), que só o runner lê.
 Risco: o token vai no ambiente do claude enquanto corre uma tarefa; um agente desviado pode lê-lo e usá-lo.
 Revoga-o em claude.ai se suspeitares."""
@@ -534,7 +535,7 @@ def valida_credencial(via: str, valor: str) -> str | None:
     """None se válido; senão a frase do problema (nunca o valor)."""
     if via == "oauth":
         return None if lancador.CRED_OAUTH.fullmatch(valor) else \
-            "copia a linha que começa por sk-ant-oat01-, não o código do browser"
+            "copia a linha que começa por sk-ant-oat01- (ou oat02-), não o código do browser"
     if valor.startswith("sk-ant-oat"):
         return "isso é um token da subscrição: escolhe a opção 2"
     return None if lancador.CRED_API.fullmatch(valor) else \
@@ -564,7 +565,7 @@ def passo_credencial(config: Path, forcar: bool, sem_perguntas: bool) -> str:
     if via == "oauth" and not sem_perguntas:
         info(TEXTO_TOKEN)
     chave = "CLAUDE_CODE_OAUTH_TOKEN" if via == "oauth" else "ANTHROPIC_API_KEY"
-    texto = "Token da subscrição (sk-ant-oat01-…" if via == "oauth" else "Chave de API (sk-ant-…"
+    texto = "Token da subscrição (sk-ant-oat…" if via == "oauth" else "Chave de API (sk-ant-…"
     for t in range(1, TENTATIVAS + 1):
         valor = (ler_ficheiro("OFFICE_CLAUDE_CRED_FILE") if sem_perguntas
                  else _ler_segredo(f"{texto}; não aparece no ecrã): ")).strip()

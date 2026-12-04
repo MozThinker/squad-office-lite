@@ -123,7 +123,7 @@ class SetupToken(Base):   # CA-B9.1, CA-B9.2
 
     def instrucoes(self, vps):
         return (f"Para o gerar, no teu computador:\n  ssh -t {self.eu}@{vps} claude setup-token\n"
-                "e copia a linha que começa por sk-ant-oat01-, não o código do browser.\n")
+                "e copia a linha que começa por sk-ant-oat01- (ou oat02-), não o código do browser.\n")
 
     def test_menu(self):
         r = self.correr_cred("3\n")

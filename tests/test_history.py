@@ -41,6 +41,18 @@ class HistoryTest(unittest.TestCase):
             m["duration_s"] = dur
         write_json(self.tasks / tid / "meta.json", m, age_s=age)
 
+    def test_arquivadas_que_acabaram_bem_contam_no_dia(self):
+        d0, pr = self.day0, "https://github.com/exemplo-org/x/pull/3 (merged)"
+        fim = utc_naive(d0 + timedelta(minutes=30))
+        self.meta("a", utc_naive(d0 + timedelta(minutes=1)), status="arquivada", status_antes_arquivo="concluída")
+        self.meta("b", utc_naive(d0 + timedelta(minutes=2)), status="arquivada", pr=pr, finished_at=fim)
+        self.meta("c", utc_naive(d0 + timedelta(minutes=3)), status="arquivada", status_antes_arquivo="erro", pr=pr,
+                  finished_at=fim)
+        self.meta("d", utc_naive(d0 + timedelta(minutes=4)), status="arquivada", finished_at=fim)   # sem PR
+        st = server.build_state(NOW)
+        self.assertEqual(st["history"][-1]["dev"]["done"], 2)
+        self.assertEqual(st["today"]["done"], 2)
+
     def test_today_and_history(self):
         d0 = self.day0
         self.meta("a", utc_naive(d0 + timedelta(minutes=1)), cost=1.0, dur=1800,

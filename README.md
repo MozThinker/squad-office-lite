@@ -54,17 +54,17 @@ O Lite instala-se de duas formas:
    depois de instalar (o instalador não o pede nem o guarda; ver [Credenciais do Claude](#credenciais-do-claude)).
    O `gh` instala-se pelas [instruções oficiais para Ubuntu](https://github.com/cli/cli/blob/trunk/docs/install_linux.md);
    no `gh auth login` usa de preferência um [token só para os repositórios do Office](#token-do-github).
-3. **Descarrega e instala o Office.** O endereço fica fixado à versão (`v0.7.1`), para leres sempre o mesmo script
+3. **Descarrega e instala o Office.** O endereço fica fixado à versão (`v0.7.2`), para leres sempre o mesmo script
    que o livro e este README descrevem.
    **Forma prudente** (recomendada: lês o script antes de o correr):
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh
+   curl -fsSLO https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.2/get.sh
    less get.sh
-   bash get.sh --versao 0.7.1
+   bash get.sh --versao 0.7.2
    ```
    **Com um comando:**
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh | bash -s -- --versao 0.7.1
+   curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.2/get.sh | bash -s -- --versao 0.7.2
    ```
    > Este comando descarrega um script da internet e corre-o no teu servidor, com o teu utilizador. Só o faças com
    > endereços em que confias, e de preferência lê-o primeiro. O `get.sh` confere o sha256 do pacote: isso apanha uma
@@ -77,14 +77,14 @@ O Lite instala-se de duas formas:
    prudente. Opções (depois de `bash -s --` no comando de uma linha, ou de `bash get.sh`):
    - `--sem-perguntas`: as respostas vêm do ambiente (ver o cabeçalho do `install.sh`; `OFFICE_GIT_NOME` e
      `OFFICE_GIT_EMAIL` para a identidade do git; sem elas, e sem identidade no git, só avisa). Ex.:
-     `curl -fsSL …/get.sh | bash -s -- --versao 0.7.1 --sem-perguntas`;
-   - `--versao X.Y.Z`: instala essa versão em vez da última (`… | bash -s -- --versao 0.7.1`);
+     `curl -fsSL …/get.sh | bash -s -- --versao 0.7.2 --sem-perguntas`;
+   - `--versao X.Y.Z`: instala essa versão em vez da última (`… | bash -s -- --versao 0.7.2`);
    - as outras opções passam ao `install.sh` (ex.: `--proxy traefik --rede <rede>`).
 
    **Verificação opcional da origem.** O sha256 só confirma que o pacote não se estragou. Para confirmar que foi
    construído pelo repositório público (atestação do GitHub; precisa do `gh` com sessão), descarrega o pacote à mão e:
    ```bash
-   gh attestation verify squad-office-lite-0.7.1.tar.gz --repo MozThinker/squad-office-lite
+   gh attestation verify squad-office-lite-0.7.2.tar.gz --repo MozThinker/squad-office-lite
    ```
    Só as versões publicadas com atestação passam. Uma falha aqui é motivo para não instalar e reportar (ver
    [`SECURITY.md`](SECURITY.md)).
@@ -124,7 +124,7 @@ de reinício. Se mudaste as `raizes`, corre outra vez `./install.sh` (não volta
 
 O mesmo `get.sh`, sem `--versao` (instala a última versão publicada; lê o aviso em «Instalação»):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.1/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/MozThinker/squad-office-lite/v0.7.2/get.sh | bash
 ```
 A versão instalada passa para `~/squad-office-lite.anterior-<data>` e a nova fica em `~/squad-office-lite`.
 `~/office-lite` (config, `.env`, credenciais e dados) não é tocada pelo `get.sh`; o `install.sh` só volta a
@@ -314,7 +314,8 @@ ficheiro, nunca o valor. Funciona mesmo com o `office.yaml` inválido (di-lo e s
   `git config --global user.name "O teu nome"` e `git config --global user.email "tu@exemplo.com"` (ou outra vez
   `./install.sh`, que os pede se faltarem) e lança de novo a tarefa.
 - **o instalador recusa a chave do Claude.** A chave de API começa por `sk-ant-` (sem `oat`) e vai na opção 1. Um
-  token da subscrição (`sk-ant-oat01-…`) não se cola no instalador: escreve-o tu no `claude.env` (ver
+  token da subscrição (`sk-ant-oat01-…` ou `sk-ant-oat02-…`) não se cola no instalador:
+  escreve-o tu no `claude.env` (ver
   [Credenciais do Claude](#credenciais-do-claude)).
 - **quero parar uma tarefa.**
   `python3 ~/squad-office-lite/runner/office_runner.py parar <id da tarefa>` (o id é o nome da pasta da tarefa em
@@ -435,17 +436,17 @@ só neste PC. A squad só trabalha enquanto o PC está ligado e o Docker Desktop
    ```bash
    mkdir -p ~/office && cd ~/office
    ```
-3. **Descarrega o `compose.yaml`** da versão 0.7.1. As imagens do Office e do runner vêm fixadas por digest: o que
+3. **Descarrega o `compose.yaml`** da versão 0.7.2. As imagens do Office e do runner vêm fixadas por digest: o que
    corre é sempre o que foi publicado com esta versão.
    No PowerShell (é `curl.exe`, não `curl`):
    ```powershell
-   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/compose.yaml
+   curl.exe -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.2/compose.yaml
    ```
    No Terminal:
    ```bash
-   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/compose.yaml
+   curl -fsSLO https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.2/compose.yaml
    ```
-   Também o podes descarregar pelo browser, na página da release `v0.7.1`, e guardá-lo nesta pasta com o nome
+   Também o podes descarregar pelo browser, na página da release `v0.7.2`, e guardá-lo nesta pasta com o nome
    `compose.yaml`. Para mudar a porta ou a pasta dos projectos, ver
    [Mudar a porta, o endereço ou a pasta dos projectos](#mudar-a-porta-o-endereço-ou-a-pasta-dos-projectos) (opcional).
    **No Linux**, cria já o `.env` com o teu utilizador e grupo, antes do passo 4, para os ficheiros dos projectos
@@ -507,7 +508,8 @@ risco:
    ```
    docker compose run --rm runner claude setup-token
    ```
-   Abre o link que ele mostra no browser, confirma com a tua conta e copia a linha que começa por `sk-ant-oat01-`
+   Abre o link que ele mostra no browser, confirma com a tua conta e copia a linha que começa por
+   `sk-ant-oat01-` (ou `sk-ant-oat02-`)
    (não o código que o browser mostra);
 3. volta à primeira janela e cola-a (não aparece no ecrã).
 
@@ -522,7 +524,7 @@ Sem `.env` valem as omissões. Para mudar, descarrega o `env.example` da release
 `compose.yaml`, tira o `#` das linhas que queres mudar e corre `docker compose up -d` (no Linux já tens um `.env` do
 passo 3: não o substituas, acrescenta-lhe as linhas):
 ```powershell
-curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.1/env.example
+curl.exe -fsSLo .env https://github.com/MozThinker/squad-office-lite/releases/download/v0.7.2/env.example
 ```
 (no Terminal, `curl` em vez de `curl.exe`). O anexo chama-se `env.example` porque o GitHub muda o nome dos anexos que
 começam por ponto.
@@ -880,7 +882,8 @@ o PR fundido (do mesmo repositório, não de um fork, e aberto depois do início
 seguidos, sem ficheiros novos por adicionar e com o HEAD local igual ou antecessor do último commit do PR (um squash
 merge também conta), remove o worktree, o branch local e a transcrição da sessão (a pasta em
 `raizes.claude_projects` com o nome do worktree; fica se tiver `memory/`), e a tarefa passa a `arquivada` (Feito, no
-Quadro; a pasta `tasks/<id>/` fica). Ficheiros novos que não travam: pastas de dependências (`node_modules`, `.venv`,
+Quadro; a pasta `tasks/<id>/` fica; o estado anterior fica em `status_antes_arquivo` e, se era de concluída, a tarefa
+continua a contar para a estimativa da barra de progresso e para as concluídas do dia). Ficheiros novos que não travam: pastas de dependências (`node_modules`, `.venv`,
 `venv*` com `pyvenv.cfg`, `__pycache__`, `.pytest_cache`) e o que o runner copiou (agentes, mensagens, acções); os
 ignorados pelo `.gitignore` saem com o worktree. PR aberto: fica. PR encerrado sem merge, sem PR (repositório sem
 remoto, squads de negócio), alterações por commitar, outro ficheiro novo, commits que não estão no PR ou sem o estado
@@ -993,14 +996,15 @@ Duas vias:
   `claude.env` por ti.
 - **Token da subscrição** (Claude Pro/Max): **o instalador não o pede nem o guarda**; escreves tu o ficheiro. Gera o
   token na própria VPS, a partir do teu computador (`ssh -t <utilizador>@<vps> claude setup-token`: abre um link que
-  confirmas no browser) e copia a linha que começa por `sk-ant-oat01-` (não o código que o browser mostra). Se o
+  confirmas no browser) e copia a linha que começa por `sk-ant-oat01-` (ou `sk-ant-oat02-`)
+  (não o código que o browser mostra). Se o
   `ssh` disser `claude: command not found`, usa o caminho completo:
   `ssh -t <utilizador>@<vps> '~/.local/bin/claude setup-token'`. Depois, na VPS:
   ```bash
   install -m 600 /dev/null ~/office-lite/claude.env
   nano ~/office-lite/claude.env
   ```
-  e escreve uma linha só, `CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…`, com o teu token. Nunca ponhas o token em
+  e escreve uma linha só, `CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat…`, com o teu token. Nunca ponhas o token em
   argumentos de comandos (ex.: `echo sk-ant-… > …`): fica no histórico da shell e na lista de processos. Usa os
   limites da tua subscrição.
 
@@ -1020,7 +1024,8 @@ A 1 é a omissão. A 2 só mostra estas instruções, com o comando `ssh -t <uti
 setup-token` já preenchido, e não lê nada. A 3 não escreve credencial: usa o login que já fizeste com `claude` na VPS.
 A chave de API é lida sem aparecer no ecrã e tem de começar por `sk-ant-`
 (só letras, números, `_` e `-`); um token da subscrição colado ali é recusado. O runner lê o `claude.env` (escrito
-pelo instalador ou por ti) com as mesmas regras e mais a do token (`sk-ant-oat01-` seguido de letras, números, `_` ou
+pelo instalador ou por ti) com as mesmas regras e mais a do token (`sk-ant-oat01-`,
+`sk-ant-oat02-` ou outro `sk-ant-oat` com dois algarismos e `-`, seguido de letras, números, `_` ou
 `-`): fora do formato, a tarefa fica em «erro» com «credenciais do Claude inválidas» e a regra, nunca o valor. O
 ficheiro tem de ter modo `0600` e ser teu; com permissões mais abertas ou outro dono o instalador e o runner
 recusam-no (a tarefa fica em «erro» a pedir `chmod 600`), nunca o corrigem sozinhos. Sem `claude.env` nem credencial

@@ -105,6 +105,7 @@ def test_pr_fundido_limpo_arquiva_tudo(ctx, monkeypatch):
     assert not (officecfg.raiz(cfg, "claude_projects") / m["claude_dir"]).exists()
     n = meta(cfg, tid)
     assert n["status"] == "arquivada" and n["pr"] == f"{PR} (merged)" and n["arquivada_em"]
+    assert n["status_antes_arquivo"] == m["status"]   # como o dev_task.py: a estimativa do Office conta-a
     assert gh_chamadas(tmp)[-1] == ["pr", "list", "--head", "feat/botao-novo", "--state", "all", "--json",
                                     "url,state,headRefName,headRefOid,createdAt,headRepositoryOwner,isCrossRepository"]
     # a meta arquivada já não é vista: o gh não volta a ser chamado

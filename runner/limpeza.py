@@ -230,6 +230,8 @@ def _arquivar(cfg, tid: str, meta_path: Path, meta: dict, wt: Path, branch: str,
     elif tr == "apagada":
         feito.append("transcrição")
     url = url if isinstance(url, str) and lancador.PR_URL.fullmatch(url) else None
+    if meta.get("status") != ARQUIVADA:   # como o dev_task.py: a estimativa do Office conta as que acabaram bem
+        meta["status_antes_arquivo"] = meta.get("status")
     meta.update(status=ARQUIVADA, pid=None, arquivada_em=lancador.agora(cfg, t).isoformat(timespec="seconds"))
     if url:
         meta.update(pr=f"{url} (merged)", pr_url=url)

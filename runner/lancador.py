@@ -67,7 +67,7 @@ NEGOCIO_NEGADAS = ("Bash", "Edit", "Write", "WebFetch", "NotebookEdit", "mcp__*"
 SEGREDOS: dict[str, str] = {}
 SEGREDOS_MAX = 64 * 1024
 _CRED_LINHA = re.compile(r"([A-Z_]+)=(['\"]?)([\x21-\x7e]{1,4096})\2")
-CRED_OAUTH = re.compile(r"sk-ant-oat01-[A-Za-z0-9_-]+")   # token da subscrição (o install.sh já não o lê)
+CRED_OAUTH = re.compile(r"sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]+")  # token da subscrição (oat01-, oat02-…)
 CRED_API = re.compile(r"sk-ant-[A-Za-z0-9_-]+")           # = RX_CRED_API do install.sh
 PR_URL = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/([1-9][0-9]{0,9})(?![\w/])")
 _GH_ORIGIN = re.compile(
@@ -457,7 +457,7 @@ def credenciais(path: Path) -> dict | None:
     frase = None
     if chave == "CLAUDE_CODE_OAUTH_TOKEN":
         if not CRED_OAUTH.fullmatch(valor):
-            frase = "copia a linha que começa por sk-ant-oat01-, não o código do browser"
+            frase = "copia a linha que começa por sk-ant-oat01- (ou oat02-), não o código do browser"
     elif valor.startswith("sk-ant-oat"):
         frase = "isso é um token da subscrição: usa CLAUDE_CODE_OAUTH_TOKEN=…; ver README, «Credenciais do Claude»"
     elif not CRED_API.fullmatch(valor):
